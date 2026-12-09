@@ -1,0 +1,19 @@
+services:
+  app:
+    build: .
+    ports:
+      - "3000:3000"
+    env_file: .env
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped
+
+  # Reencaminha os webhooks do Stripe (test mode) para a app.
+  stripe-cli:
+    image: stripe/stripe-cli:v1.56.1
+    command: listen --forward-to http://app:3000/webhooks/stripe --events invoice.paid,customer.subscription.created
+    environment:
+      STRIPE_API_KEY: ${STRIPE_SECRET_KEY}
+    depends_on:
+      - app
+    restart: unless-stopped

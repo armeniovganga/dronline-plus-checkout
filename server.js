@@ -1,0 +1,228 @@
+import express from 'express';
+import Stripe from 'stripe';
+import { appendFile, mkdir } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { PLANS, PRODUCT_NAME, ATTRIBUTION_KEYS } from './plans.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const {
+  STRIPE_SECRET_KEY,
+  STRIPE_PUBLISHABLE_KEY,
+  STRIPE_WEBHOOK_SECRET,
+  GTM_ID = '',
+  COOKIE_DOMAIN = '',
+  PUBLIC_BASE_URL = 'http://localhost:3000',
+  PLANS_URL = '/plus', // em produção: https://dronline.uk/dronlineplus/
+  PORT = 3000,
+} = process.env;
+
+if (!STRIPE_SECRET_KEY || !STRIPE_PUBLISHABLE_KEY) {
+  console.error('Faltam STRIPE_SECRET_KEY e/ou STRIPE_PUBLISHABLE_KEY no .env');
+  process.exit(1);
+}
+const TEST_MODE = STRIPE_SECRET_KEY.startsWith('sk_test_') || STRIPE_SECRET_KEY.startsWith('rk_test_');
+const stripe = new Stripe(STRIPE_SECRET_KEY, { appInfo: { name: 'dronline-plus-checkout' } });
+const DATA_DIR = path.join(__dirname, 'data');
+
+// ---------------------------------------------------------------------------
+// Preços: encontra-os pelo lookup_key; em test mode cria-os se não existirem.
+// ---------------------------------------------------------------------------
+const priceIds = {};
+async function ensurePrices() {
+  const plans = Object.values(PLANS);
+  const { data } = await stripe.prices.list({ lookup_keys: plans.map((p) => p.lookupKey), active: true, limit: 100 });
+  for (const price of data) {
+    const plan = plans.find((p) => p.lookupKey === price.lookup_key);
+    if (plan) priceIds[plan.id] = price.id;
+  }
+  const missing = plans.filter((p) => !priceIds[p.id]);
+  if (!missing.length) return;
+  if (!TEST_MODE) throw new Error(`Preços em falta no Stripe: ${missing.map((p) => p.lookupKey).join(', ')}`);
+
+  const existing = await stripe.products.search({ query: `metadata['app']:'dronline-plus-checkout'` });
+  const product = existing.data[0] ?? await stripe.products.create({
+    name: PRODUCT_NAME,
+    metadata: { app: 'dronline-plus-checkout' },
+  });
+  for (const plan of missing) {
+    const price = await stripe.prices.create({
+      product: product.id,
+      currency: plan.currency,
+      unit_amount: plan.amount,
+      recurring: { interval: plan.interval },
+      lookup_key: plan.lookupKey,
+      nickname: plan.name,
+    });
+    priceIds[plan.id] = price.id;
+    console.log(`Preço de teste criado: ${plan.name} -> ${price.id}`);
+  }
+}
+
+function cleanAttribution(input = {}) {
+  const out = {};
+  for (const key of ATTRIBUTION_KEYS) {
+    const v = input[key];
+    if (typeof v === 'string' && v.trim()) out[key] = v.trim().slice(0, 490); // limite de 500 chars do Stripe
+  }
+  return out;
+}
+
+async function logEvent(record) {
+  await mkdir(DATA_DIR, { recursive: true });
+  await appendFile(path.join(DATA_DIR, 'stripe-events.jsonl'), JSON.stringify(record) + '\n');
+}
+
+const app = express();
+app.disable('x-powered-by');
+
+// ---------------------------------------------------------------------------
+// Webhook (precisa do corpo em bruto para validar a assinatura) — antes do json()
+// ---------------------------------------------------------------------------
+app.post('/webhooks/stripe', express.raw({ type: 'application/json' }), async (req, res) => {
+  if (!STRIPE_WEBHOOK_SECRET) return res.status(500).send('STRIPE_WEBHOOK_SECRET em falta');
+  let event;
+  try {
+    event = stripe.webhooks.constructEvent(req.body, req.headers['stripe-signature'], STRIPE_WEBHOOK_SECRET);
+  } catch (err) {
+    console.warn('Webhook com assinatura inválida:', err.message);
+    return res.status(400).send('Assinatura inválida');
+  }
+
+  try {
+    switch (event.type) {
+      case 'customer.subscription.created': {
+        const sub = event.data.object;
+        await logEvent({
+          type: event.type, event_id: event.id, at: new Date().toISOString(),
+          subscription_id: sub.id, customer: sub.customer, status: sub.status,
+          plan: sub.metadata?.plan, attribution: cleanAttribution(sub.metadata),
+        });
+        break;
+      }
+      case 'invoice.paid': {
+        const inv = event.data.object;
+        const subId = inv.parent?.subscription_details?.subscription ?? inv.subscription ?? null;
+        const meta = inv.parent?.subscription_details?.metadata ?? {};
+        await logEvent({
+          type: event.type, event_id: event.id, at: new Date().toISOString(),
+          transaction_id: inv.id, subscription_id: subId, billing_reason: inv.billing_reason,
+          value: inv.amount_paid / 100, currency: inv.currency.toUpperCase(),
+          plan: meta.plan, attribution: cleanAttribution(meta),
+        });
+        // Próximo passo possível: enviar aqui a conversão pelo servidor
+        // (GA4 Measurement Protocol / Meta Conversions API), com o mesmo transaction_id
+        // como event_id, para deduplicar com o evento do browser.
+        break;
+      }
+      default:
+        break;
+    }
+    res.json({ received: true });
+  } catch (err) {
+    console.error('Erro a processar webhook', event.type, err);
+    res.status(500).send('Erro');
+  }
+});
+
+app.use(express.json({ limit: '20kb' }));
+
+// Configuração pública para o browser (sem segredos).
+app.get('/config.js', (_req, res) => {
+  const plans = Object.fromEntries(Object.values(PLANS).map((p) => [p.id, {
+    id: p.id, name: p.name, description: p.description, amount: p.amount,
+    currency: p.currency, intervalLabel: p.intervalLabel,
+  }]));
+  res.type('application/javascript').set('Cache-Control', 'no-store').send(
+    `window.APP_CONFIG = ${JSON.stringify({
+      stripePublishableKey: STRIPE_PUBLISHABLE_KEY,
+      gtmId: GTM_ID,
+      cookieDomain: COOKIE_DOMAIN,
+      plansUrl: PLANS_URL,
+      testMode: TEST_MODE,
+      plans,
+    })};`,
+  );
+});
+
+// 1) Cria o Customer e a Subscription (incompleta até o pagamento ser confirmado).
+app.post('/api/subscriptions', async (req, res) => {
+  const { plan: planId, email, name, attribution } = req.body ?? {};
+  const plan = PLANS[planId];
+  if (!plan) return res.status(400).json({ error: 'Invalid plan.' });
+  if (!priceIds[plan.id]) {
+    try { await ensurePrices(); } catch (err) { console.error('ensurePrices:', err.message); }
+    if (!priceIds[plan.id]) return res.status(503).json({ error: 'Checkout is unavailable right now. Please try again shortly.' });
+  }
+  if (typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return res.status(400).json({ error: 'Please enter a valid email address.' });
+  }
+  const attr = cleanAttribution(attribution);
+  try {
+    const customer = await stripe.customers.create({
+      email: email.trim(),
+      name: typeof name === 'string' ? name.trim().slice(0, 200) || undefined : undefined,
+      metadata: { source: 'checkout-plus' },
+    });
+    const subscription = await stripe.subscriptions.create({
+      customer: customer.id,
+      items: [{ price: priceIds[plan.id] }],
+      payment_behavior: 'default_incomplete',
+      payment_settings: { save_default_payment_method: 'on_subscription' },
+      metadata: { plan: plan.id, source: 'checkout-plus', ...attr },
+      expand: ['latest_invoice.confirmation_secret'],
+    });
+    const clientSecret = subscription.latest_invoice?.confirmation_secret?.client_secret;
+    if (!clientSecret) throw new Error('Subscrição sem confirmation_secret');
+    res.json({ subscriptionId: subscription.id, clientSecret });
+  } catch (err) {
+    console.error('Erro a criar subscrição:', err.message);
+    res.status(500).json({ error: 'We couldn\'t start the payment. Please try again.' });
+  }
+});
+
+// 2) Página de sucesso: confirma no Stripe que a fatura foi paga e devolve os dados
+//    para o dataLayer (sem dados pessoais).
+app.get('/api/subscriptions/:id/confirmation', async (req, res) => {
+  if (!/^sub_[A-Za-z0-9]+$/.test(req.params.id)) return res.status(400).json({ error: 'Invalid ID.' });
+  try {
+    const sub = await stripe.subscriptions.retrieve(req.params.id, { expand: ['latest_invoice'] });
+    if (sub.metadata?.source !== 'checkout-plus') return res.status(404).json({ error: 'Not found.' });
+    const inv = sub.latest_invoice;
+    const plan = PLANS[sub.metadata.plan];
+    const paid = inv?.status === 'paid' && ['active', 'trialing'].includes(sub.status);
+    if (!paid) return res.json({ status: sub.status === 'incomplete' ? 'processing' : sub.status });
+    res.json({
+      status: 'paid',
+      transaction_id: inv.id,
+      subscription_id: sub.id,
+      value: inv.amount_paid / 100,
+      currency: inv.currency.toUpperCase(),
+      plan: { id: plan?.id ?? sub.metadata.plan, name: plan?.name ?? PRODUCT_NAME },
+    });
+  } catch (err) {
+    if (err?.statusCode === 404) return res.status(404).json({ error: 'Not found.' });
+    console.error('Erro a confirmar subscrição:', err.message);
+    res.status(500).json({ error: 'We couldn\'t confirm the payment.' });
+  }
+});
+
+// Páginas
+const page = (file) => (_req, res) => res.sendFile(path.join(__dirname, 'public', file));
+app.get('/', (_req, res) => res.redirect('/plus'));
+app.get('/plus', page('plus.html'));
+app.get('/checkout', page('checkout.html'));
+app.get('/sucesso', page('sucesso.html'));
+app.get('/healthz', (_req, res) => res.json({ ok: true, testMode: TEST_MODE }));
+app.use(express.static(path.join(__dirname, 'public'), { index: false }));
+
+try {
+  await ensurePrices();
+} catch (err) {
+  console.error('Não foi possível preparar os preços no Stripe:', err.message);
+}
+app.listen(PORT, () => {
+  console.log(`Checkout Plus a correr em ${PUBLIC_BASE_URL} (Stripe ${TEST_MODE ? 'TEST' : 'LIVE'})`);
+  if (!STRIPE_WEBHOOK_SECRET) console.warn('Aviso: STRIPE_WEBHOOK_SECRET vazio, o webhook vai rejeitar eventos.');
+  if (!GTM_ID) console.warn('Aviso: GTM_ID vazio, o GTM não é carregado (o dataLayer continua a funcionar).');
+});

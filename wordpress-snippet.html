@@ -1,0 +1,21 @@
+<!--
+  Para a página real do Dr.Online Plus em WordPress.
+  1) Em cada botão de plano, pôr o atributo data-plan="mensal" ou data-plan="anual"
+     (no Elementor: Avançado > Atributos > data-plan|mensal).
+  2) Colar este script no fim da página (ou num widget HTML).
+  O script troca o link de cada botão pelo checkout e acrescenta os UTMs, gclid e fbclid do URL.
+-->
+<script>
+(function () {
+  var CHECKOUT_URL = 'https://checkout.dronline.uk/checkout'; // confirmar o subdomínio
+  var KEYS = ['utm_source','utm_medium','utm_campaign','utm_content','utm_term','gclid','gbraid','wbraid','fbclid'];
+  var current = new URLSearchParams(location.search);
+  document.querySelectorAll('[data-plan]').forEach(function (el) {
+    var a = el.tagName === 'A' ? el : el.querySelector('a');
+    if (!a) return;
+    var q = new URLSearchParams({ plan: el.getAttribute('data-plan') });
+    KEYS.forEach(function (k) { var v = current.get(k); if (v) q.set(k, v); });
+    a.href = CHECKOUT_URL + '?' + q.toString();
+  });
+})();
+</script>

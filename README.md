@@ -1,0 +1,218 @@
+# Checkout Dr.Online Plus UK
+
+Protótipo de um checkout próprio para as subscrições **Dr.Online Plus** do Reino Unido, com o Stripe embebido
+na nossa página, para conseguirmos medir as vendas no GTM, GA4, Google Ads e Meta.
+
+## O problema
+
+Na página [dronline.uk/dronlineplus](https://dronline.uk/dronlineplus/), os botões **"Pay £149 upfront"** e
+**"Pay monthly"** são **Payment Links do Stripe** (`buy.stripe.com/...`). Ao clicar, o cliente **sai do nosso site**
+e paga numa página do Stripe.
+
+Consequências:
+
+- **A compra não é medida.** Na página do Stripe não corre o nosso GTM, por isso o GA4, o Google Ads e o Pixel da
+  Meta nunca veem a conversão.
+- **Perdemos a atribuição.** Não sabemos que campanha, anúncio ou palavra-chave trouxe cada subscrição; o GA4 tende a
+  atribuir a venda ao próprio Stripe (referral).
+- **As campanhas otimizam às cegas.** O Google Ads e a Meta não recebem conversões com valor, logo não conseguem
+  otimizar para quem realmente subscreve.
+
+```
+Hoje:   anúncio → dronline.uk/dronlineplus → buy.stripe.com (✗ sem tracking) → fim
+```
+
+## A solução
+
+Um checkout nosso, num subdomínio (ex.: `checkout.dronline.uk`), com o formulário do Stripe **dentro** da página
+(Stripe Payment Element). O cliente nunca sai do nosso domínio, e cada passo do funil entra no dataLayer.
+
+```
+Novo:   anúncio → dronline.uk/dronlineplus → checkout.dronline.uk (✓ GTM, GA4, Ads, Meta) → confirmação (✓ compra medida)
+                                                    │
+                                                    └── Stripe: Customer + Subscription com UTMs/gclid/fbclid em metadata
+```
+
+```mermaid
+sequenceDiagram
+    participant U as Cliente
+    participant P as dronline.uk/dronlineplus
+    participant C as Checkout (esta app)
+    participant S as Stripe
+    participant G as GTM → GA4 / Ads / Meta
+
+    U->>P: Chega por um anúncio (utm, gclid, fbclid)
+    P->>C: Clique no plano → /checkout?plan=...&utm...
+    C->>G: begin_checkout
+    U->>C: Email + cartão (formulário Stripe embebido)
+    C->>G: add_payment_info
+    C->>S: Cria Customer + Subscription (atribuição em metadata)
+    U->>S: Confirma o pagamento (3DS se preciso)
+    S-->>C: Redireciona para /sucesso
+    C->>S: Confirma que a fatura está paga
+    C->>G: complete_payment (transaction_id, valor, moeda)
+    S-->>C: Webhook invoice.paid (validação e reconciliação)
+```
+
+## Stack
+
+| Peça | Tecnologia | Porquê |
+|---|---|---|
+| Backend | **Node.js 22 + Express 5** | Simples, poucas dependências, fácil de alojar. |
+| Pagamentos | **Stripe** (SDK oficial `stripe`, API `2026-11-18`) com **Payment Element** | O formulário seguro do Stripe dentro da nossa página: 3DS, Apple/Google Pay, Revolut Pay, Bacs e PCI tratados pelo Stripe. |
+| Subscrições | Stripe Customers + Subscriptions (`default_incomplete`) | A subscrição só fica ativa quando o pagamento é confirmado. |
+| Frontend | HTML, CSS e JavaScript simples (sem framework, sem build) | Páginas leves; o visual segue a dronline.uk (DM Sans, navy, azul, verde-menta). |
+| Tracking | **Google Tag Manager** + dataLayer (formato ecommerce GA4) | Um único ponto de onde saem GA4, Google Ads e Meta. |
+| Consentimento | **Consent Mode v2**, compatível com os cookies do **Complianz** | Respeita a escolha feita no site; nada de marketing antes de aceitar. |
+| Webhooks | Stripe webhooks (`invoice.paid`, `customer.subscription.created`) | Confirmação do lado do servidor e registo para reconciliação. |
+| Ambiente | **Docker Compose** (corre no **OrbStack**) + **Stripe CLI** | Um comando arranca a app e o reencaminhamento de webhooks. |
+
+### Estrutura
+
+```
+server.js                 API, páginas e webhook do Stripe
+plans.js                  Planos (preço, moeda, intervalo) — £149/ano e £14.99/mês
+public/
+  plus.html               Simula a secção de preços de dronline.uk/dronlineplus
+  checkout.html           Checkout com o Stripe Payment Element
+  sucesso.html            Confirmação; dispara complete_payment
+  js/tracking.js          Consentimento, GTM, atribuição e helpers do dataLayer
+  js/checkout.js          Cria a subscrição e confirma o pagamento
+  js/sucesso.js           Confirma no servidor e envia a compra (uma só vez)
+  js/plus.js              Liga os botões ao checkout; view_item_list / select_item
+  js/demo-panel.js        Painel de demonstração dos eventos (?demo=1)
+  css/style.css           Estilo alinhado com dronline.uk
+wordpress-snippet.html    Script para os botões da página real em WordPress
+scripts/setup-env.js      Formulário local para colar as chaves de teste no .env
+docker-compose.yml        App + Stripe CLI
+```
+
+## Demonstração (para o board)
+
+Com a app a correr, abrir:
+
+```
+http://localhost:3000/plus?demo=1&utm_source=google&utm_medium=cpc&utm_campaign=board&gclid=DEMO123
+```
+
+Escolher um plano e pagar com o cartão de teste `4242 4242 4242 4242`, validade `12/30`, CVC `123`.
+O painel **"Tracking events"** mostra cada evento a acontecer, página a página, até ao `complete_payment` com o
+`transaction_id` e o valor. No Stripe (test mode), a subscrição aparece com os UTMs e o gclid em `metadata`.
+`?demo=0` desliga o painel.
+
+Dica: depois do CVC, carregar em Tab antes de "Subscribe and pay" (o Stripe abre uma caixa opcional do Link que
+desloca o botão).
+
+## Correr localmente (OrbStack)
+
+1. Criar o `.env` com as chaves **de teste** do Stripe. Duas opções:
+   - `node scripts/setup-env.js` e abrir http://127.0.0.1:3001 (formulário que só aceita chaves de teste), ou
+   - copiar `.env.example` para `.env` e preencher à mão.
+2. Obter o segredo do webhook e colá-lo em `STRIPE_WEBHOOK_SECRET`:
+   ```bash
+   docker compose run --rm stripe-cli listen --print-secret
+   ```
+3. Arrancar:
+   ```bash
+   docker compose up --build
+   ```
+4. Abrir http://localhost:3000/plus?demo=1
+
+No arranque, em test mode, a app cria sozinha o produto "Dr.Online Plus" e os preços de `plans.js`
+(procurados pelo `lookup_key`). Para 3DS, testar com `4000 0027 6000 3184`.
+
+## dataLayer
+
+Todos os eventos usam o formato de ecommerce do GA4 e **nunca levam email, nome ou telefone**.
+
+| Evento | Quando | Campos |
+|---|---|---|
+| `consent_ready`, `cmplz_event_statistics`, `cmplz_event_marketing` | escolha de cookies | iguais aos do Complianz |
+| `view_item_list` | abre a página de planos | `ecommerce.item_list_id`, `items` (os dois planos) |
+| `select_item` | clique num plano | `ecommerce.items` (o plano), `plan_id` |
+| `begin_checkout` | abre o checkout | `ecommerce.value`, `currency`, `items`, `plan_id` |
+| `add_payment_info` | primeiro clique em pagar | idem |
+| `complete_payment` | pagamento confirmado pelo servidor | `ecommerce.transaction_id` (ID da fatura), `value`, `currency`, `items`, `plan_id`, `subscription_id` |
+
+A compra dispara **uma única vez por `transaction_id`**, mesmo que a página de confirmação seja recarregada.
+Os parâmetros que o Stripe acrescenta ao URL no regresso (incluindo o `client_secret`) são removidos antes de o GTM
+ler o `page_location`.
+
+### Configuração no GTM
+
+- **GA4**: tag de evento com o nome **`purchase`**, trigger = evento personalizado `complete_payment`,
+  com "Send ecommerce data" ligado (fonte: dataLayer).
+- **Google Ads**: tag de conversão no mesmo trigger, com valor `{{DLV - ecommerce.value}}`, moeda e
+  ID de transação `{{DLV - ecommerce.transaction_id}}`.
+- **Meta**: `fbq('trackCustom', 'complete_payment', {value, currency}, {eventID: transaction_id})` no mesmo trigger.
+  **Não usar `Purchase` nem `Subscribe`** (restrições da Meta para medicamentos).
+- Nas tags de marketing, ligar "Additional consent checks" (`ad_storage`). GA4 e Ads respeitam o Consent Mode v2.
+- Na tag Google do GA4, `cookie_domain` em `auto`: no subdomínio o `_ga` fica em `.dronline.uk` e o utilizador é o
+  mesmo do site.
+
+## Consentimento e privacidade
+
+- Consent Mode v2 começa tudo em `denied`.
+- A app lê os cookies do Complianz (`cmplz_statistics`, `cmplz_marketing`). Com o Complianz do WordPress a gravar
+  cookies em `.dronline.uk` e `COOKIE_DOMAIN=dronline.uk`, a escolha feita no site vale no checkout.
+- Sem escolha anterior, mostra um banner próprio que grava os mesmos cookies.
+- A atribuição (UTMs/gclid/fbclid) vem só pelo URL e vai para o Stripe ao criar a subscrição; não fica guardada no
+  browser. `_ga`, `_fbp` e `_fbc` só são lidos se existirem, ou seja, com consentimento.
+- Nenhum dado de saúde nem dado pessoal vai para o GTM, a Google ou a Meta.
+
+## Ligar a página real (WordPress)
+
+Ver `wordpress-snippet.html`: pôr `data-plan="anual"` / `data-plan="mensal"` nos dois botões de pagamento e colar o
+script. Ele troca os Payment Links pelo checkout e acrescenta os UTMs, gclid e fbclid do URL.
+
+## Variáveis de ambiente
+
+| Variável | Exemplo | Notas |
+|---|---|---|
+| `STRIPE_SECRET_KEY` | `sk_test_…` | Em local, só chaves de teste. |
+| `STRIPE_PUBLISHABLE_KEY` | `pk_test_…` | |
+| `STRIPE_WEBHOOK_SECRET` | `whsec_…` | Do Stripe CLI em local; do endpoint no Dashboard em produção. |
+| `GTM_ID` | `GTM-XXXXXXX` | Vazio = GTM não é carregado (o dataLayer funciona na mesma). |
+| `COOKIE_DOMAIN` | `dronline.uk` | Vazio em local. |
+| `PLANS_URL` | `https://dronline.uk/dronlineplus/` | Para onde volta o "Change how you pay". |
+| `PUBLIC_BASE_URL`, `PORT` | `http://localhost:3000`, `3000` | |
+
+## Próximo passo: os 3 países (GB, IE, PT)
+
+O protótipo está feito para o Reino Unido, mas o mesmo problema existe nos três mercados. A ideia é **uma só app**
+que serve os três, com uma configuração por país:
+
+| | Reino Unido | Irlanda | Portugal |
+|---|---|---|---|
+| Página de origem | dronline.uk/dronlineplus | (site IE) | doutoronline.pt (Dr.Online Plus) |
+| Subdomínio do checkout | `checkout.dronline.uk` | `checkout.<domínio IE>` | `checkout.doutoronline.pt` |
+| Língua | en-GB | en-IE | pt-PT |
+| Moeda | GBP | EUR | EUR |
+| Preços | £149 / £14.99 | a definir | a definir |
+| Conta / preços Stripe | a confirmar se é a mesma conta | a confirmar | a confirmar |
+| GTM, GA4, Ads, Meta | container e contas do UK | do IE | do PT |
+| `COOKIE_DOMAIN` | `dronline.uk` | domínio IE | `doutoronline.pt` |
+
+O que muda no código:
+
+1. `plans.js` passa a `markets.js`, com um bloco por país: planos, moeda, língua, URL da página de planos,
+   `GTM_ID` e domínio dos cookies.
+2. O país é escolhido pelo **domínio** do pedido (cada subdomínio aponta para a mesma app) ou por `?market=` em local.
+3. Os textos das páginas saem para um ficheiro de traduções por língua (en-GB, en-IE, pt-PT).
+4. O `metadata` da subscrição no Stripe passa a levar `market`, para relatórios e reconciliação por país.
+5. Os eventos do dataLayer ficam iguais em todos os países (mesmos nomes e campos), com a moeda de cada mercado
+   e um campo `market`. Assim, a configuração do GTM é a mesma em todo o lado.
+
+O que é preciso decidir por país antes de avançar: preços, conta do Stripe, container GTM e o subdomínio.
+
+## Antes de produção
+
+- Subdomínio (ex.: `checkout.dronline.uk`) com HTTPS (pedir ao Henrique e ao David).
+- Chaves live e um webhook endpoint criado no Dashboard do Stripe (em vez do Stripe CLI).
+- Preços live criados no Stripe com os mesmos `lookup_key` (em live mode a app não os cria).
+- Domínio registado em Stripe → Payment method domains (Apple Pay / Google Pay).
+- Configurar as tags no GTM (secção acima) e validar no GTM Preview e no DebugView do GA4.
+- Decidir se o pagamento mensal tem compromisso de 12 meses (hoje é uma subscrição mensal normal).
+- Opcional: enviar a conversão também pelo servidor no webhook (GA4 Measurement Protocol e Meta Conversions API),
+  com o mesmo `transaction_id` como `event_id`, para não perder compras por bloqueadores.
+- Revisão de privacidade (DPIA screening) antes de lançar.

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dr.Online Plus (test entry)</title>
+  <meta name="robots" content="noindex">
+  <script src="/config.js"></script>
+  <script src="/js/tracking.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700;9..40,800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div class="testbar">Simulates the pricing section of dronline.uk/dronlineplus. In production these buttons live on that page and send people to this checkout.</div>
+
+  <header class="site-header">
+    <div class="wrap">
+      <a class="logo" href="/plus"><img src="https://dronline.uk/wp-content/themes/blocksy-child/plus/img/dronline-logo-white.png" alt="Dr.Online"></a>
+      <a class="btn btn--sm" href="#pricing">Join Dr.Online Plus</a>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div class="wrap">
+      <p class="eyebrow eyebrow--tilt">Dr.Online Plus</p>
+      <h1>Your own GP <span class="text-shine">whenever you need care.</span></h1>
+      <p class="lead">Join Dr.Online Plus for £149 upfront or £14.99 a month for 12 months of unlimited access to your own GP.</p>
+      <a class="btn btn--lg" href="#pricing">Join Dr.Online Plus</a>
+    </div>
+  </section>
+
+  <section id="pricing" class="section">
+    <div class="wrap">
+      <h2 class="section__title">Choose how you pay</h2>
+      <div class="pricing">
+        <article class="price-card price-card--primary">
+          <span class="price-card__tag">Save £30.88</span>
+          <p class="price-card__label">Pay upfront</p>
+          <p class="price-card__amount">£149</p>
+          <p class="price-card__sub">≈ £12.42/month</p>
+          <a class="btn btn--white" data-plan="anual" href="/checkout?plan=anual">Pay £149 upfront</a>
+        </article>
+        <article class="price-card price-card--dark">
+          <p class="price-card__label">Pay monthly</p>
+          <p class="price-card__amount">£14.99<span>/month</span></p>
+          <p class="price-card__sub">for 12 months · £179.88 total</p>
+          <a class="btn btn--mint" data-plan="mensal" href="/checkout?plan=mensal">Pay monthly</a>
+        </article>
+      </div>
+      <p class="center muted small" style="margin-top:1.25rem">Both include 12 months of access.</p>
+    </div>
+  </section>
+  <script src="/js/plus.js"></script>
+  <script src="/js/demo-panel.js"></script>
+</body>
+</html>
