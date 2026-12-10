@@ -23,7 +23,7 @@
   var LOG = 'dro_demo_log';
   function loadLog() { try { return JSON.parse(sessionStorage.getItem(LOG) || '[]'); } catch (e) { return []; } }
   function saveLog(l) { try { sessionStorage.setItem(LOG, JSON.stringify(l.slice(-30))); } catch (e) {} }
-  if (p === '1' && /\/plus$/.test(location.pathname)) saveLog([]); // nova demonstração
+  if (p === '1' && /\/checkout$/.test(location.pathname)) saveLog([]); // nova demonstração
   var SKIP = { 'gtm.js': 1, 'gtm.dom': 1, 'gtm.load': 1, 'cmplz_event_statistics': 1, 'cmplz_event_marketing': 1 };
 
   var css = document.createElement('style');
@@ -61,11 +61,12 @@
     if (ec.transaction_id) bits.push('transaction_id: ' + ec.transaction_id);
     if (ec.value != null) bits.push('value: ' + ec.value + ' ' + (ec.currency || ''));
     if (e.plan_id) bits.push('plan: ' + e.plan_id);
+    if (e.event_id) bits.push('event_id: ' + e.event_id);
     if (e.event === 'consent_ready') bits.push('statistics: ' + e.consent_statistics + ' · marketing: ' + e.consent_marketing);
     return bits.join(' · ');
   }
 
-  var PAGE = { '/plus': 'Dr.Online Plus page', '/checkout': 'Checkout', '/sucesso': 'Confirmation' }[location.pathname.replace(/^.*\//, '/')] || location.pathname;
+  var PAGE = { '/checkout': 'Checkout', '/success': 'Confirmation' }[location.pathname.replace(/^.*\//, '/')] || location.pathname;
   var log = loadLog();
 
   function header(text) {
@@ -76,7 +77,7 @@
     if (!e || typeof e !== 'object' || !e.event || SKIP[e.event] || /^gtm\./.test(e.event)) return;
     // O consentimento só aparece uma vez na jornada.
     if (!fromLog && e.event === 'consent_ready' && log.some(function (x) { return x.event === 'consent_ready'; })) return;
-    if (!fromLog) { log.push({ event: e.event, ecommerce: e.ecommerce, plan_id: e.plan_id, consent_statistics: e.consent_statistics, consent_marketing: e.consent_marketing, t: Date.now(), page: PAGE }); saveLog(log); }
+    if (!fromLog) { log.push({ event: e.event, ecommerce: e.ecommerce, plan_id: e.plan_id, event_id: e.event_id, consent_statistics: e.consent_statistics, consent_marketing: e.consent_marketing, t: Date.now(), page: PAGE }); saveLog(log); }
     var li = document.createElement('li');
     if (e.event === 'complete_payment') li.className = 'hot';
     var t = new Date(fromLog ? e.t : Date.now()).toLocaleTimeString('en-GB');

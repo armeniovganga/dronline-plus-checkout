@@ -3,7 +3,7 @@ import Stripe from 'stripe';
 import { appendFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PLANS, PRODUCT_NAME, ATTRIBUTION_KEYS } from './plans.js';
+import { PLANS, LEGACY_PLAN_IDS, PRODUCT_NAME, ATTRIBUTION_KEYS } from './plans.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const {
@@ -13,10 +13,13 @@ const {
   GTM_ID = '',
   COOKIE_DOMAIN = '',
   PUBLIC_BASE_URL = 'http://localhost:3000',
-  PLANS_URL = 'plus', // em produção: https://dronline.uk/dronlineplus/
+  PLANS_URL = 'https://dronline.uk/dronlineplus/',
   BASE_PATH = '', // ex.: /dronline-plus quando corre numa pasta (preview.gangasdigital.pt/dronline-plus)
-  STRIPE_PRICE_ANUAL = '',
-  STRIPE_PRICE_MENSAL = '',
+  STRIPE_PRICE_ANNUAL = '',
+  STRIPE_PRICE_MONTHLY = '',
+  STRIPE_PRICE_ANUAL = '', // nome antigo, ainda aceite
+  STRIPE_PRICE_MENSAL = '', // nome antigo, ainda aceite
+  STRIPE_AUTOMATIC_TAX = '', // 'true' liga o automatic_tax do Stripe Tax nas subscrições
   ALLOW_INDEXING = '',
   PORT = 3000,
   HOST, // ex.: 127.0.0.1 quando corre atrás de um proxy no mesmo servidor
@@ -35,8 +38,8 @@ const DATA_DIR = path.join(__dirname, 'data');
 // Preços: encontra-os pelo lookup_key; em test mode cria-os se não existirem.
 // ---------------------------------------------------------------------------
 const priceIds = {};
-if (STRIPE_PRICE_ANUAL) priceIds.anual = STRIPE_PRICE_ANUAL;
-if (STRIPE_PRICE_MENSAL) priceIds.mensal = STRIPE_PRICE_MENSAL;
+if (STRIPE_PRICE_ANNUAL || STRIPE_PRICE_ANUAL) priceIds.annual = STRIPE_PRICE_ANNUAL || STRIPE_PRICE_ANUAL;
+if (STRIPE_PRICE_MONTHLY || STRIPE_PRICE_MENSAL) priceIds.monthly = STRIPE_PRICE_MONTHLY || STRIPE_PRICE_MENSAL;
 async function ensurePrices() {
   const plans = Object.values(PLANS).filter((p) => !priceIds[p.id]);
   if (!plans.length) return;
@@ -121,7 +124,7 @@ app.post('/webhooks/stripe', express.raw({ type: 'application/json' }), async (r
         const meta = inv.parent?.subscription_details?.metadata ?? {};
         await logEvent({
           type: event.type, event_id: event.id, at: new Date().toISOString(),
-          transaction_id: inv.id, subscription_id: subId, billing_reason: inv.billing_reason,
+          transaction_id: inv.id, event_id: `purchase_${inv.id}`, subscription_id: subId, billing_reason: inv.billing_reason,
           value: inv.amount_paid / 100, currency: inv.currency.toUpperCase(),
           plan: meta.plan, attribution: cleanAttribution(meta),
         });
@@ -163,7 +166,7 @@ app.get('/config.js', (_req, res) => {
 // 1) Cria o Customer e a Subscription (incompleta até o pagamento ser confirmado).
 app.post('/api/subscriptions', async (req, res) => {
   const { plan: planId, email, name, attribution } = req.body ?? {};
-  const plan = PLANS[planId];
+  const plan = has(PLANS, planId) ? PLANS[planId] : undefined;
   if (!plan) return res.status(400).json({ error: 'Invalid plan.' });
   if (!priceIds[plan.id]) {
     try { await ensurePrices(); } catch (err) { console.error('ensurePrices:', err.message); }
@@ -183,7 +186,9 @@ app.post('/api/subscriptions', async (req, res) => {
       customer: customer.id,
       items: [{ price: priceIds[plan.id] }],
       payment_behavior: 'default_incomplete',
-      payment_settings: { save_default_payment_method: 'on_subscription' },
+      // Mesmos métodos que o checkout de produção do Stripe UK: cartão (inclui Apple Pay / Google Pay) e Link.
+      payment_settings: { payment_method_types: ['card', 'link'], save_default_payment_method: 'on_subscription' },
+      ...(STRIPE_AUTOMATIC_TAX === 'true' ? { automatic_tax: { enabled: true } } : {}),
       metadata: { plan: plan.id, source: 'checkout-plus', ...attr },
       expand: ['latest_invoice.confirmation_secret'],
     });
@@ -204,7 +209,7 @@ app.get('/api/subscriptions/:id/confirmation', async (req, res) => {
     const sub = await stripe.subscriptions.retrieve(req.params.id, { expand: ['latest_invoice'] });
     if (sub.metadata?.source !== 'checkout-plus') return res.status(404).json({ error: 'Not found.' });
     const inv = sub.latest_invoice;
-    const plan = PLANS[sub.metadata.plan];
+    const plan = PLANS[sub.metadata.plan] ?? PLANS[LEGACY_PLAN_IDS[sub.metadata.plan]];
     const paid = inv?.status === 'paid' && ['active', 'trialing'].includes(sub.status);
     if (!paid) return res.json({ status: sub.status === 'incomplete' ? 'processing' : sub.status });
     res.json({
@@ -223,11 +228,35 @@ app.get('/api/subscriptions/:id/confirmation', async (req, res) => {
 });
 
 // Páginas
+// A página de planos vive em dronline.uk/dronlineplus; aqui só existem /checkout e /success.
+// Quem chega sem plano válido volta para lá, com a query string intacta (utm_*, gclid, fbclid, msclkid, _gl, ...).
 const page = (file) => (_req, res) => res.sendFile(path.join(__dirname, 'public', file));
-app.get('/', (_req, res) => res.redirect((MOUNT === '/' ? '' : MOUNT) + '/plus'));
-app.get('/plus', page('plus.html'));
-app.get('/checkout', page('checkout.html'));
-app.get('/sucesso', page('sucesso.html'));
+const mountPrefix = MOUNT === '/' ? '' : MOUNT;
+const has = (obj, key) => typeof key === 'string' && Object.hasOwn(obj, key);
+const rawQuery = (req) => req.originalUrl.split('?').slice(1).join('?'); // sem re-codificar nada
+const paramName = (pair) => { try { return decodeURIComponent(pair.split('=')[0]); } catch { return pair.split('=')[0]; } };
+function withQuery(base, pairs) {
+  const qs = pairs.filter(Boolean).join('&');
+  return qs ? base + (base.includes('?') ? '&' : '?') + qs : base;
+}
+function redirectToPlans(req, res) {
+  // 'plan' é um parâmetro nosso; o resto passa tal e qual.
+  const pairs = rawQuery(req).split('&').filter((p) => p && paramName(p) !== 'plan');
+  res.redirect(302, withQuery(PLANS_URL, pairs));
+}
+app.get('/', redirectToPlans);
+app.get('/plus', redirectToPlans);
+app.get('/checkout', (req, res, next) => {
+  const plan = req.query.plan;
+  if (has(PLANS, plan)) return page('checkout.html')(req, res, next);
+  if (has(LEGACY_PLAN_IDS, plan)) { // ?plan=anual -> ?plan=annual (mantém os restantes parâmetros)
+    const pairs = rawQuery(req).split('&').filter(Boolean).map((p) => (paramName(p) === 'plan' ? 'plan=' + LEGACY_PLAN_IDS[plan] : p));
+    return res.redirect(302, withQuery(mountPrefix + '/checkout', pairs));
+  }
+  return redirectToPlans(req, res);
+});
+app.get('/success', page('success.html'));
+app.get('/sucesso', (req, res) => res.redirect(302, withQuery(mountPrefix + '/success', rawQuery(req).split('&'))));
 app.get('/healthz', (_req, res) => res.json({ ok: true, testMode: TEST_MODE }));
 app.use(express.static(path.join(__dirname, 'public'), { index: false }));
 

@@ -2,8 +2,8 @@
 // The server creates the product and prices in Stripe (test mode only) from this list.
 // A new price needs a new lookupKey (Stripe prices can't be edited).
 export const PLANS = {
-  anual: {
-    id: 'anual',
+  annual: {
+    id: 'annual',
     name: 'Dr.Online Plus, pay upfront',
     description: '12 months of access, paid once. Renews automatically at £149 a year.',
     lookupKey: 'dronline_plus_uk_upfront_v1',
@@ -12,8 +12,8 @@ export const PLANS = {
     interval: 'year',
     intervalLabel: 'year',
   },
-  mensal: {
-    id: 'mensal',
+  monthly: {
+    id: 'monthly',
     name: 'Dr.Online Plus, pay monthly',
     description: '12 months of access, paid monthly (£179.88 in total). Renews automatically.',
     lookupKey: 'dronline_plus_uk_monthly_v1',
@@ -23,6 +23,9 @@ export const PLANS = {
     intervalLabel: 'month',
   },
 };
+
+// Legacy Portuguese plan slugs (old links and old test subscriptions) -> English ids.
+export const LEGACY_PLAN_IDS = { anual: 'annual', mensal: 'monthly' };
 
 export const PRODUCT_NAME = 'Dr.Online Plus';
 

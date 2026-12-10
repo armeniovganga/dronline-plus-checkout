@@ -46,7 +46,12 @@
       value: d.value,
       currency: d.currency,
       items: [item],
-    }, { plan_id: d.plan.id, subscription_id: d.subscription_id });
+    }, {
+      plan_id: d.plan.id,
+      subscription_id: d.subscription_id,
+      // Determinístico: o servidor (webhook invoice.paid) calcula o mesmo valor para a CAPI.
+      event_id: 'purchase_' + d.transaction_id,
+    });
     markTracked(d.transaction_id);
   }
 

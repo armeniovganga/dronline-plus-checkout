@@ -48,7 +48,7 @@ sequenceDiagram
     C->>G: add_payment_info
     C->>S: Cria Customer + Subscription (atribuição em metadata)
     U->>S: Confirma o pagamento (3DS se preciso)
-    S-->>C: Redireciona para /sucesso
+    S-->>C: Redireciona para /success
     C->>S: Confirma que a fatura está paga
     C->>G: complete_payment (transaction_id, valor, moeda)
     S-->>C: Webhook invoice.paid (validação e reconciliação)
@@ -59,7 +59,7 @@ sequenceDiagram
 | Peça | Tecnologia | Porquê |
 |---|---|---|
 | Backend | **Node.js 22 + Express 5** | Simples, poucas dependências, fácil de alojar. |
-| Pagamentos | **Stripe** (SDK oficial `stripe`, API `2026-11-18`) com **Payment Element** | O formulário seguro do Stripe dentro da nossa página: 3DS, Apple/Google Pay, Revolut Pay, Bacs e PCI tratados pelo Stripe. |
+| Pagamentos | **Stripe** (SDK oficial `stripe`, API `2026-11-18`) com **Express Checkout Element** + **Payment Element** | O formulário seguro do Stripe dentro da nossa página: 3DS, Apple Pay / Google Pay / Link e PCI tratados pelo Stripe. Só `card` + `link`, como em produção (sem SEPA, Bacs, Revolut Pay nem Klarna). |
 | Subscrições | Stripe Customers + Subscriptions (`default_incomplete`) | A subscrição só fica ativa quando o pagamento é confirmado. |
 | Frontend | HTML, CSS e JavaScript simples (sem framework, sem build) | Páginas leves; o visual segue a dronline.uk (DM Sans, navy, azul, verde-menta). |
 | Tracking | **Google Tag Manager** + dataLayer (formato ecommerce GA4) | Um único ponto de onde saem GA4, Google Ads e Meta. |
@@ -73,16 +73,15 @@ sequenceDiagram
 server.js                 API, páginas e webhook do Stripe
 plans.js                  Planos (preço, moeda, intervalo) — £149/ano e £14.99/mês
 public/
-  plus.html               Simula a secção de preços de dronline.uk/dronlineplus
-  checkout.html           Checkout com o Stripe Payment Element
-  sucesso.html            Confirmação; dispara complete_payment
+  checkout.html           Checkout (Express Checkout + Payment Element); mobile-first
+  success.html            Confirmação; dispara complete_payment
+  img/dronline-logo-white.png  Logo (servido localmente)
   js/tracking.js          Consentimento, GTM, atribuição e helpers do dataLayer
   js/checkout.js          Cria a subscrição e confirma o pagamento
-  js/sucesso.js           Confirma no servidor e envia a compra (uma só vez)
-  js/plus.js              Liga os botões ao checkout; view_item_list / select_item
+  js/success.js           Confirma no servidor e envia a compra (uma só vez)
   js/demo-panel.js        Painel de demonstração dos eventos (?demo=1)
   css/style.css           Estilo alinhado com dronline.uk
-wordpress-snippet.html    Script para os botões da página real em WordPress
+wordpress-snippet.html    Script opcional para os botões da página real em WordPress (data-plan="annual"/"monthly")
 scripts/setup-env.js      Formulário local para colar as chaves de teste no .env
 docker-compose.yml        App + Stripe CLI
 ```
@@ -92,15 +91,15 @@ docker-compose.yml        App + Stripe CLI
 Com a app a correr, abrir:
 
 ```
-http://localhost:3000/plus?demo=1&utm_source=google&utm_medium=cpc&utm_campaign=board&gclid=DEMO123
+http://localhost:3000/checkout?plan=annual&demo=1&utm_source=google&utm_medium=cpc&utm_campaign=board&gclid=DEMO123
 ```
 
-Escolher um plano e pagar com o cartão de teste `4242 4242 4242 4242`, validade `12/30`, CVC `123`.
+Pagar com o cartão de teste `4242 4242 4242 4242`, validade `12/30`, CVC `123`.
 O painel **"Tracking events"** mostra cada evento a acontecer, página a página, até ao `complete_payment` com o
 `transaction_id` e o valor. No Stripe (test mode), a subscrição aparece com os UTMs e o gclid em `metadata`.
 `?demo=0` desliga o painel.
 
-Dica: depois do CVC, carregar em Tab antes de "Subscribe and pay" (o Stripe abre uma caixa opcional do Link que
+Dica: depois do CVC, carregar em Tab antes de "Pay and subscribe" (o Stripe abre uma caixa opcional do Link que
 desloca o botão).
 
 ## Correr localmente (OrbStack)
@@ -116,7 +115,7 @@ desloca o botão).
    ```bash
    docker compose up --build
    ```
-4. Abrir http://localhost:3000/plus?demo=1
+4. Abrir http://localhost:3000/checkout?plan=annual&demo=1
 
 No arranque, em test mode, a app cria sozinha o produto "Dr.Online Plus" e os preços de `plans.js`
 (procurados pelo `lookup_key`). Para 3DS, testar com `4000 0027 6000 3184`.
@@ -125,13 +124,15 @@ No arranque, em test mode, a app cria sozinha o produto "Dr.Online Plus" e os pr
 
 Todos os eventos usam o formato de ecommerce do GA4 e **nunca levam email, nome ou telefone**.
 
+`begin_checkout`, `add_payment_info` e `complete_payment` levam também `event_id` (para deduplicar Meta Pixel/CAPI). No `complete_payment` é determinístico: `purchase_<transaction_id>` (o webhook `invoice.paid` regista o mesmo valor em `data/stripe-events.jsonl`).
+
 | Evento | Quando | Campos |
 |---|---|---|
 | `consent_ready`, `cmplz_event_statistics`, `cmplz_event_marketing` | escolha de cookies | iguais aos do Complianz |
-| `view_item_list` | abre a página de planos | `ecommerce.item_list_id`, `items` (os dois planos) |
-| `select_item` | clique num plano | `ecommerce.items` (o plano), `plan_id` |
+| `view_item_list` | abre a página de planos (só no site WordPress, não nesta app) | `ecommerce.item_list_id`, `items` (os dois planos) |
+| `select_item` | clique num plano (só no site WordPress, não nesta app) | `ecommerce.items` (o plano), `plan_id` |
 | `begin_checkout` | abre o checkout | `ecommerce.value`, `currency`, `items`, `plan_id` |
-| `add_payment_info` | primeiro clique em pagar | idem |
+| `add_payment_info` | primeiro clique em pagar (formulário ou Express Checkout), uma vez por visita | idem |
 | `complete_payment` | pagamento confirmado pelo servidor | `ecommerce.transaction_id` (ID da fatura), `value`, `currency`, `items`, `plan_id`, `subscription_id` |
 
 A compra dispara **uma única vez por `transaction_id`**, mesmo que a página de confirmação seja recarregada.
@@ -162,7 +163,7 @@ ler o `page_location`.
 
 ## Ligar a página real (WordPress)
 
-Ver `wordpress-snippet.html`: pôr `data-plan="anual"` / `data-plan="mensal"` nos dois botões de pagamento e colar o
+Os dois botões do `#pricing` apontam para `https://plus.dronline.uk/checkout?plan=annual` e `?plan=monthly` (com os UTMs, gclid e fbclid do URL). Alternativa: ver `wordpress-snippet.html` e pôr `data-plan="annual"` / `data-plan="monthly"` nos dois botões de pagamento e colar o
 script. Ele troca os Payment Links pelo checkout e acrescenta os UTMs, gclid e fbclid do URL.
 
 ## Variáveis de ambiente
@@ -174,7 +175,9 @@ script. Ele troca os Payment Links pelo checkout e acrescenta os UTMs, gclid e f
 | `STRIPE_WEBHOOK_SECRET` | `whsec_…` | Do Stripe CLI em local; do endpoint no Dashboard em produção. |
 | `GTM_ID` | `GTM-XXXXXXX` | Vazio = GTM não é carregado (o dataLayer funciona na mesma). |
 | `COOKIE_DOMAIN` | `dronline.uk` | Vazio em local. |
-| `PLANS_URL` | `https://dronline.uk/dronlineplus/` | Para onde volta o "Change how you pay". |
+| `PLANS_URL` | `https://dronline.uk/dronlineplus/` | Para onde volta o "Change how you pay" e para onde vão `/`, `/plus` e `/checkout` sem `plan` válido (302, com a query string toda). |
+| `STRIPE_PRICE_ANNUAL`, `STRIPE_PRICE_MONTHLY` | `price_…` | Opcional. Os nomes antigos `STRIPE_PRICE_ANUAL` / `STRIPE_PRICE_MENSAL` continuam a funcionar. |
+| `STRIPE_AUTOMATIC_TAX` | `true` | Opcional. Liga `automatic_tax` nas subscrições; os preços do Stripe têm de ter `tax_behavior` definido. |
 | `HOST` | vazio (no preview: `127.0.0.1`) | Interface onde a app escuta. Atrás de um proxy no mesmo servidor, usar `127.0.0.1`. |
 | `BASE_PATH` | vazio (no preview: `/dronline-plus`) | Pasta onde a app corre. Todos os links da app são relativos, por isso funciona na raiz ou numa pasta. |
 | `PUBLIC_BASE_URL`, `PORT` | `http://localhost:3000`, `3000` | |
@@ -214,9 +217,9 @@ sempre com o Stripe em modo de teste e um container GTM de teste.
 
 | | Valor |
 |---|---|
-| URL de entrada | `https://preview.gangasdigital.pt/dronline-plus/plus?demo=1` |
+| URL de entrada | `https://preview.gangasdigital.pt/dronline-plus/checkout?plan=annual&demo=1` |
 | `BASE_PATH` | `/dronline-plus` |
-| `PLANS_URL` | `plus` |
+| `PLANS_URL` | `https://dronline.uk/dronlineplus/` |
 | `PUBLIC_BASE_URL` | `https://preview.gangasdigital.pt` |
 | `GTM_ID` | o container GTM de teste |
 | Stripe | chaves de teste; webhook no Dashboard (test mode) para `https://preview.gangasdigital.pt/dronline-plus/webhooks/stripe` |

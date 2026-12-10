@@ -88,8 +88,9 @@
     el.setAttribute('role', 'dialog');
     el.setAttribute('aria-label', 'Cookie preferences');
     el.innerHTML =
-      '<p><strong>Cookies</strong><br>We use necessary cookies to process your payment and, if you agree, ' +
-      'statistics and marketing cookies to measure our campaigns. We never share health information.</p>' +
+      '<p><strong>Cookies</strong> <span class="consent__more">We use necessary cookies to process your payment and, if you agree, ' +
+      'statistics and marketing cookies to measure our campaigns. We never share health information.</span>' +
+      '<span class="consent__short"> We use cookies to process your payment and, if you agree, to measure our campaigns.</span></p>' +
       '<div class="consent__prefs" hidden>' +
       '<label><input type="checkbox" checked disabled> Necessary</label>' +
       '<label><input type="checkbox" data-c="statistics"> Statistics</label>' +
@@ -159,9 +160,18 @@
   }
 
   // --- dataLayer -------------------------------------------------------------
+  // event_id: o mesmo valor segue no dataLayer (Meta Pixel, via GTM) e pode ser reutilizado na
+  // Conversions API para deduplicar. Quem chama pode passar o seu (ex.: 'purchase_<transaction_id>',
+  // determinístico, para o servidor calcular o mesmo valor); senão gera-se um id único.
+  function newEventId(prefix) {
+    var rnd = (window.crypto && crypto.randomUUID) ? crypto.randomUUID()
+      : Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
+    return prefix + '_' + rnd;
+  }
+
   function pushEcommerce(event, ecommerce, extra) {
     window.dataLayer.push({ ecommerce: null });
-    var payload = { event: event, ecommerce: ecommerce };
+    var payload = { event: event, event_id: newEventId(event), ecommerce: ecommerce };
     for (var k in extra || {}) payload[k] = extra[k];
     window.dataLayer.push(payload);
   }
