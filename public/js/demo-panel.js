@@ -73,7 +73,7 @@
   }
 
   function render(e, fromLog) {
-    if (!e || typeof e !== 'object' || !e.event || SKIP[e.event]) return;
+    if (!e || typeof e !== 'object' || !e.event || SKIP[e.event] || /^gtm\./.test(e.event)) return;
     // O consentimento só aparece uma vez na jornada.
     if (!fromLog && e.event === 'consent_ready' && log.some(function (x) { return x.event === 'consent_ready'; })) return;
     if (!fromLog) { log.push({ event: e.event, ecommerce: e.ecommerce, plan_id: e.plan_id, consent_statistics: e.consent_statistics, consent_marketing: e.consent_marketing, t: Date.now(), page: PAGE }); saveLog(log); }

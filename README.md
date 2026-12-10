@@ -175,6 +175,7 @@ script. Ele troca os Payment Links pelo checkout e acrescenta os UTMs, gclid e f
 | `GTM_ID` | `GTM-XXXXXXX` | Vazio = GTM não é carregado (o dataLayer funciona na mesma). |
 | `COOKIE_DOMAIN` | `dronline.uk` | Vazio em local. |
 | `PLANS_URL` | `https://dronline.uk/dronlineplus/` | Para onde volta o "Change how you pay". |
+| `HOST` | vazio (no preview: `127.0.0.1`) | Interface onde a app escuta. Atrás de um proxy no mesmo servidor, usar `127.0.0.1`. |
 | `BASE_PATH` | vazio (no preview: `/dronline-plus`) | Pasta onde a app corre. Todos os links da app são relativos, por isso funciona na raiz ou numa pasta. |
 | `PUBLIC_BASE_URL`, `PORT` | `http://localhost:3000`, `3000` | |
 
@@ -220,15 +221,25 @@ sempre com o Stripe em modo de teste e um container GTM de teste.
 | `GTM_ID` | o container GTM de teste |
 | Stripe | chaves de teste; webhook no Dashboard (test mode) para `https://preview.gangasdigital.pt/dronline-plus/webhooks/stripe` |
 
-O Apache passa a pasta à app Node sem retirar o prefixo (a app já sabe que vive em `/dronline-plus`):
+Como o servidor é um alojamento cPanel partilhado (sem root nem `ProxyPass`), a instalação é feita só com a conta
+cPanel `gangasdigital`:
 
-```apache
-ProxyPreserveHost On
-ProxyPass        /dronline-plus http://127.0.0.1:3000/dronline-plus
-ProxyPassReverse /dronline-plus http://127.0.0.1:3000/dronline-plus
+| Peça | Onde | O que faz |
+|---|---|---|
+| App Node | `~/apps/dronline-plus-checkout` | Corre com o Node 22 do cPanel, só em `127.0.0.1:3417` (não fica exposta). |
+| `.env` | `~/apps/dronline-plus-checkout/.env` (permissões 600) | Chaves de teste do Stripe, segredo do webhook do preview, GTM de teste, `BASE_PATH`, `PORT=3417`, `HOST=127.0.0.1`. |
+| Proxy PHP | `~/public_html/preview.gangasdigital.pt/dronline-plus/` (`index.php` + `.htaccess`, de `deploy/cpanel/`) | Passa cada pedido à app com método, cabeçalhos e corpo intactos (o webhook do Stripe precisa disso). |
+| Manter ligada | cron da conta: `*/2 * * * *` e `@reboot` a correr `run.sh` | Se a app não responder ao `/healthz`, volta a arrancá-la. Registos em `data/app.log` e `data/run.log`. |
+
+Atualizar o preview a partir deste repositório:
+
+```bash
+rsync -az --exclude .env --exclude data --exclude node_modules --exclude .git ./ gangas-proj-gangasdigital:apps/dronline-plus-checkout/
+ssh gangas-proj-gangasdigital 'cd ~/apps/dronline-plus-checkout && PATH=/opt/cpanel/ea-nodejs22/bin:$PATH npm ci --omit=dev && pkill -f dronline-plus-checkout/app.js; ./run.sh'
 ```
 
-A app tem de estar sempre a correr (por exemplo com `pm2`, systemd ou a opção Node.js do cPanel).
+Num servidor onde se possa recarregar o Apache, a alternativa é registar a app no gestor Node.js do cPanel
+(Passenger) com `app.js` como ponto de entrada e base URI `/dronline-plus`.
 
 ## Antes de produção
 

@@ -16,6 +16,7 @@ const {
   PLANS_URL = 'plus', // em produção: https://dronline.uk/dronlineplus/
   BASE_PATH = '', // ex.: /dronline-plus quando corre numa pasta (preview.gangasdigital.pt/dronline-plus)
   PORT = 3000,
+  HOST, // ex.: 127.0.0.1 quando corre atrás de um proxy no mesmo servidor
 } = process.env;
 
 if (!STRIPE_SECRET_KEY || !STRIPE_PUBLISHABLE_KEY) {
@@ -211,7 +212,7 @@ app.get('/api/subscriptions/:id/confirmation', async (req, res) => {
 
 // Páginas
 const page = (file) => (_req, res) => res.sendFile(path.join(__dirname, 'public', file));
-app.get('/', (req, res) => res.redirect(req.baseUrl + '/plus'));
+app.get('/', (_req, res) => res.redirect((MOUNT === '/' ? '' : MOUNT) + '/plus'));
 app.get('/plus', page('plus.html'));
 app.get('/checkout', page('checkout.html'));
 app.get('/sucesso', page('sucesso.html'));
@@ -226,7 +227,9 @@ try {
 const root = express();
 root.disable('x-powered-by');
 root.use(MOUNT, app);
-root.listen(PORT, () => {
+// Alguns proxies (ex.: Passenger com base_uri) retiram o prefixo antes de chegar à app.
+if (MOUNT !== '/') root.use('/', app);
+root.listen(PORT, HOST, () => {
   console.log(`Checkout Plus a correr em ${PUBLIC_BASE_URL}${MOUNT === '/' ? '' : MOUNT} (Stripe ${TEST_MODE ? 'TEST' : 'LIVE'})`);
   if (!STRIPE_WEBHOOK_SECRET) console.warn('Aviso: STRIPE_WEBHOOK_SECRET vazio, o webhook vai rejeitar eventos.');
   if (!GTM_ID) console.warn('Aviso: GTM_ID vazio, o GTM não é carregado (o dataLayer continua a funcionar).');
