@@ -24,11 +24,11 @@ Hoje:   anúncio → dronline.uk/dronlineplus → buy.stripe.com (✗ sem tracki
 
 ## A solução
 
-Um checkout nosso, num subdomínio (ex.: `checkout.dronline.uk`), com o formulário do Stripe **dentro** da página
+Um checkout nosso, num subdomínio (ex.: `plus.dronline.uk`), com o formulário do Stripe **dentro** da página
 (Stripe Payment Element). O cliente nunca sai do nosso domínio, e cada passo do funil entra no dataLayer.
 
 ```
-Novo:   anúncio → dronline.uk/dronlineplus → checkout.dronline.uk (✓ GTM, GA4, Ads, Meta) → confirmação (✓ compra medida)
+Novo:   anúncio → dronline.uk/dronlineplus → plus.dronline.uk (✓ GTM, GA4, Ads, Meta) → confirmação (✓ compra medida)
                                                     │
                                                     └── Stripe: Customer + Subscription com UTMs/gclid/fbclid em metadata
 ```
@@ -187,7 +187,7 @@ que serve os três, com uma configuração por país:
 | | Reino Unido | Irlanda | Portugal |
 |---|---|---|---|
 | Página de origem | dronline.uk/dronlineplus | (site IE) | doutoronline.pt (Dr.Online Plus) |
-| Subdomínio do checkout | `checkout.dronline.uk` | `checkout.<domínio IE>` | `checkout.doutoronline.pt` |
+| Subdomínio do checkout | `plus.dronline.uk` | `checkout.<domínio IE>` | `checkout.doutoronline.pt` |
 | Língua | en-GB | en-IE | pt-PT |
 | Moeda | GBP | EUR | EUR |
 | Preços | £149 / £14.99 | a definir | a definir |
@@ -243,7 +243,7 @@ Num servidor onde se possa recarregar o Apache, a alternativa é registar a app 
 
 ## Antes de produção
 
-- Subdomínio (ex.: `checkout.dronline.uk`) com HTTPS (pedir ao Henrique e ao David).
+- Subdomínio (ex.: `plus.dronline.uk`) com HTTPS (pedir ao Henrique e ao David).
 - Chaves live e um webhook endpoint criado no Dashboard do Stripe (em vez do Stripe CLI).
 - Preços live criados no Stripe com os mesmos `lookup_key` (em live mode a app não os cria).
 - Domínio registado em Stripe → Payment method domains (Apple Pay / Google Pay).

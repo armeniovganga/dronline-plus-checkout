@@ -15,6 +15,9 @@ const {
   PUBLIC_BASE_URL = 'http://localhost:3000',
   PLANS_URL = 'plus', // em produção: https://dronline.uk/dronlineplus/
   BASE_PATH = '', // ex.: /dronline-plus quando corre numa pasta (preview.gangasdigital.pt/dronline-plus)
+  STRIPE_PRICE_ANUAL = '',
+  STRIPE_PRICE_MENSAL = '',
+  ALLOW_INDEXING = '',
   PORT = 3000,
   HOST, // ex.: 127.0.0.1 quando corre atrás de um proxy no mesmo servidor
 } = process.env;
@@ -32,8 +35,11 @@ const DATA_DIR = path.join(__dirname, 'data');
 // Preços: encontra-os pelo lookup_key; em test mode cria-os se não existirem.
 // ---------------------------------------------------------------------------
 const priceIds = {};
+if (STRIPE_PRICE_ANUAL) priceIds.anual = STRIPE_PRICE_ANUAL;
+if (STRIPE_PRICE_MENSAL) priceIds.mensal = STRIPE_PRICE_MENSAL;
 async function ensurePrices() {
-  const plans = Object.values(PLANS);
+  const plans = Object.values(PLANS).filter((p) => !priceIds[p.id]);
+  if (!plans.length) return;
   const { data } = await stripe.prices.list({ lookup_keys: plans.map((p) => p.lookupKey), active: true, limit: 100 });
   for (const price of data) {
     const plan = plans.find((p) => p.lookupKey === price.lookup_key);
@@ -78,6 +84,12 @@ async function logEvent(record) {
 
 const app = express();
 app.disable('x-powered-by');
+app.use((_req, res, next) => {
+  if (ALLOW_INDEXING !== 'true') {
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+  }
+  next();
+});
 
 // ---------------------------------------------------------------------------
 // Webhook (precisa do corpo em bruto para validar a assinatura) — antes do json()

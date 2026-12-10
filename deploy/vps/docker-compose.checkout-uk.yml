@@ -1,0 +1,14 @@
+# Serviço a acrescentar ao docker-compose.yml de /home/hermes/dronline-plus (mesma rede do dronline-plus-web).
+# O código fica em /home/hermes/dronline-plus/checkout-uk (clone deste repo) e o .env ao lado, com permissões 600.
+services:
+  checkout-uk:
+    build: ./checkout-uk
+    container_name: dronline-plus-checkout-uk
+    env_file: ./checkout-uk/.env
+    environment:
+      HOST: 0.0.0.0
+      PORT: 3000
+    volumes:
+      - ./checkout-uk/data:/app/data
+    restart: unless-stopped
+    # Sem "ports": só o nginx (dronline-plus-web) lhe chega pela rede interna do compose.

@@ -4,7 +4,7 @@
  * O mesmo código serve para a página real em WordPress: ver wordpress-snippet.html.
  */
 (function () {
-  var CHECKOUT_URL = 'checkout'; // no WordPress: 'https://checkout.dronline.uk/checkout'
+  var CHECKOUT_URL = 'checkout'; // no WordPress: 'https://plus.dronline.uk/checkout'
   var KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'gclid', 'gbraid', 'wbraid', 'fbclid'];
   var current = new URLSearchParams(location.search);
   var plans = (window.APP_CONFIG && window.APP_CONFIG.plans) || {};
