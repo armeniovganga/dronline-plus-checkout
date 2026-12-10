@@ -175,6 +175,7 @@ script. Ele troca os Payment Links pelo checkout e acrescenta os UTMs, gclid e f
 | `GTM_ID` | `GTM-XXXXXXX` | Vazio = GTM não é carregado (o dataLayer funciona na mesma). |
 | `COOKIE_DOMAIN` | `dronline.uk` | Vazio em local. |
 | `PLANS_URL` | `https://dronline.uk/dronlineplus/` | Para onde volta o "Change how you pay". |
+| `BASE_PATH` | vazio (no preview: `/dronline-plus`) | Pasta onde a app corre. Todos os links da app são relativos, por isso funciona na raiz ou numa pasta. |
 | `PUBLIC_BASE_URL`, `PORT` | `http://localhost:3000`, `3000` | |
 
 ## Próximo passo: os 3 países (GB, IE, PT)
@@ -204,6 +205,30 @@ O que muda no código:
    e um campo `market`. Assim, a configuração do GTM é a mesma em todo o lado.
 
 O que é preciso decidir por país antes de avançar: preços, conta do Stripe, container GTM e o subdomínio.
+
+## Preview: preview.gangasdigital.pt/dronline-plus
+
+Para mostrar o fluxo ao board sem depender de um Mac, a app corre numa pasta do servidor de preview da Gangas Digital,
+sempre com o Stripe em modo de teste e um container GTM de teste.
+
+| | Valor |
+|---|---|
+| URL de entrada | `https://preview.gangasdigital.pt/dronline-plus/plus?demo=1` |
+| `BASE_PATH` | `/dronline-plus` |
+| `PLANS_URL` | `plus` |
+| `PUBLIC_BASE_URL` | `https://preview.gangasdigital.pt` |
+| `GTM_ID` | o container GTM de teste |
+| Stripe | chaves de teste; webhook no Dashboard (test mode) para `https://preview.gangasdigital.pt/dronline-plus/webhooks/stripe` |
+
+O Apache passa a pasta à app Node sem retirar o prefixo (a app já sabe que vive em `/dronline-plus`):
+
+```apache
+ProxyPreserveHost On
+ProxyPass        /dronline-plus http://127.0.0.1:3000/dronline-plus
+ProxyPassReverse /dronline-plus http://127.0.0.1:3000/dronline-plus
+```
+
+A app tem de estar sempre a correr (por exemplo com `pm2`, systemd ou a opção Node.js do cPanel).
 
 ## Antes de produção
 

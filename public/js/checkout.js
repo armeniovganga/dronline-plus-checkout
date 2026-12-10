@@ -10,7 +10,7 @@
   if (!plan) {
     $('#checkout').hidden = true;
     $('#no-plan').hidden = false;
-    $('#no-plan a').href = (cfg.plansUrl || '/plus') + '?' + DRO.attributionQuery().toString();
+    $('#no-plan a').href = (cfg.plansUrl || 'plus') + '?' + DRO.attributionQuery().toString();
     return;
   }
 
@@ -20,7 +20,7 @@
   $('#plan-price').textContent = fmt(plan.amount, plan.currency);
   $('#plan-interval').textContent = '/' + plan.intervalLabel;
   $('#plan-total').textContent = fmt(plan.amount, plan.currency);
-  $('#change-plan').href = (cfg.plansUrl || '/plus') + '?' + DRO.attributionQuery().toString();
+  $('#change-plan').href = (cfg.plansUrl || 'plus') + '?' + DRO.attributionQuery().toString();
   if (cfg.testMode) $('#test-badge').hidden = false;
 
   var ecommerce = { currency: plan.currency.toUpperCase(), value: plan.amount / 100, items: [DRO.planItem(plan)] };
@@ -79,7 +79,7 @@
       if (submit.error) { showError(submit.error.message); setLoading(false); return; }
 
       if (!pending || pending.email !== email) {
-        var res = await fetch('/api/subscriptions', {
+        var res = await fetch('api/subscriptions', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ plan: plan.id, email: email, name: name, attribution: DRO.getAttribution() }),
@@ -93,7 +93,7 @@
         elements: elements,
         clientSecret: pending.clientSecret,
         confirmParams: {
-          return_url: location.origin + '/sucesso?subscription_id=' + encodeURIComponent(pending.subscriptionId),
+          return_url: new URL('sucesso?subscription_id=' + encodeURIComponent(pending.subscriptionId), location.href).href,
           payment_method_data: { billing_details: { email: email, name: name || undefined } },
         },
       });

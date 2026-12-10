@@ -13,7 +13,8 @@ const {
   GTM_ID = '',
   COOKIE_DOMAIN = '',
   PUBLIC_BASE_URL = 'http://localhost:3000',
-  PLANS_URL = '/plus', // em produção: https://dronline.uk/dronlineplus/
+  PLANS_URL = 'plus', // em produção: https://dronline.uk/dronlineplus/
+  BASE_PATH = '', // ex.: /dronline-plus quando corre numa pasta (preview.gangasdigital.pt/dronline-plus)
   PORT = 3000,
 } = process.env;
 
@@ -23,6 +24,7 @@ if (!STRIPE_SECRET_KEY || !STRIPE_PUBLISHABLE_KEY) {
 }
 const TEST_MODE = STRIPE_SECRET_KEY.startsWith('sk_test_') || STRIPE_SECRET_KEY.startsWith('rk_test_');
 const stripe = new Stripe(STRIPE_SECRET_KEY, { appInfo: { name: 'dronline-plus-checkout' } });
+const MOUNT = '/' + BASE_PATH.replace(/^\/+|\/+$/g, '');
 const DATA_DIR = path.join(__dirname, 'data');
 
 // ---------------------------------------------------------------------------
@@ -209,7 +211,7 @@ app.get('/api/subscriptions/:id/confirmation', async (req, res) => {
 
 // Páginas
 const page = (file) => (_req, res) => res.sendFile(path.join(__dirname, 'public', file));
-app.get('/', (_req, res) => res.redirect('/plus'));
+app.get('/', (req, res) => res.redirect(req.baseUrl + '/plus'));
 app.get('/plus', page('plus.html'));
 app.get('/checkout', page('checkout.html'));
 app.get('/sucesso', page('sucesso.html'));
@@ -221,8 +223,11 @@ try {
 } catch (err) {
   console.error('Não foi possível preparar os preços no Stripe:', err.message);
 }
-app.listen(PORT, () => {
-  console.log(`Checkout Plus a correr em ${PUBLIC_BASE_URL} (Stripe ${TEST_MODE ? 'TEST' : 'LIVE'})`);
+const root = express();
+root.disable('x-powered-by');
+root.use(MOUNT, app);
+root.listen(PORT, () => {
+  console.log(`Checkout Plus a correr em ${PUBLIC_BASE_URL}${MOUNT === '/' ? '' : MOUNT} (Stripe ${TEST_MODE ? 'TEST' : 'LIVE'})`);
   if (!STRIPE_WEBHOOK_SECRET) console.warn('Aviso: STRIPE_WEBHOOK_SECRET vazio, o webhook vai rejeitar eventos.');
   if (!GTM_ID) console.warn('Aviso: GTM_ID vazio, o GTM não é carregado (o dataLayer continua a funcionar).');
 });

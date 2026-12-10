@@ -65,7 +65,7 @@
     return bits.join(' · ');
   }
 
-  var PAGE = { '/plus': 'Dr.Online Plus page', '/checkout': 'Checkout', '/sucesso': 'Confirmation' }[location.pathname] || location.pathname;
+  var PAGE = { '/plus': 'Dr.Online Plus page', '/checkout': 'Checkout', '/sucesso': 'Confirmation' }[location.pathname.replace(/^.*\//, '/')] || location.pathname;
   var log = loadLog();
 
   function header(text) {

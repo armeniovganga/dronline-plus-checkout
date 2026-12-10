@@ -5,18 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Checkout Dr.Online Plus</title>
   <meta name="robots" content="noindex">
-  <script src="/config.js"></script>
-  <script src="/js/tracking.js"></script>
+  <script src="config.js"></script>
+  <script src="js/tracking.js"></script>
   <script src="https://js.stripe.com/v3/"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700;9..40,800\&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
   <header class="site-header">
     <div class="wrap">
-      <a class="logo" href="/plus"><img src="https://dronline.uk/wp-content/themes/blocksy-child/plus/img/dronline-logo-white.png" alt="Dr.Online"></a>
+      <a class="logo" href="plus"><img src="https://dronline.uk/wp-content/themes/blocksy-child/plus/img/dronline-logo-white.png" alt="Dr.Online"></a>
       <span id="test-badge" class="badge" hidden>Test mode</span>
     </div>
   </header>
@@ -25,7 +25,7 @@
       <section id="no-plan" class="panel result" hidden>
         <h1>Choose a plan</h1>
         <p class="muted">We couldn't find the plan you chose.</p>
-        <a class="btn" href="/plus">See plans</a>
+        <a class="btn" href="plus">See plans</a>
       </section>
 
       <div id="checkout" class="checkout">
@@ -42,7 +42,7 @@
           <hr>
           <div class="row"><span>Total today</span><strong id="plan-total"></strong></div>
           <p class="muted small">Renews automatically. Cancel any time before renewal.</p>
-          <a id="change-plan" class="small" href="/plus">Change how you pay</a>
+          <a id="change-plan" class="small" href="plus">Change how you pay</a>
         </aside>
 
         <form id="payment-form" class="panel" novalidate>
@@ -61,7 +61,7 @@
       </div>
     </div>
   </main>
-  <script src="/js/checkout.js"></script>
-  <script src="/js/demo-panel.js"></script>
+  <script src="js/checkout.js"></script>
+  <script src="js/demo-panel.js"></script>
 </body>
 </html>

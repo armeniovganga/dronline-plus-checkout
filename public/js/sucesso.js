@@ -21,7 +21,7 @@
   async function check() {
     attempts++;
     try {
-      var res = await fetch('/api/subscriptions/' + encodeURIComponent(subId) + '/confirmation');
+      var res = await fetch('api/subscriptions/' + encodeURIComponent(subId) + '/confirmation');
       var data = await res.json();
       if (res.ok && data.status === 'paid') return onPaid(data);
       if (res.ok && data.status === 'processing' && attempts < 12) return setTimeout(check, 1500);
