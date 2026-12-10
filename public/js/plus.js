@@ -19,6 +19,9 @@
     return it;
   }
 
+  // O logótipo volta a esta página sem perder UTMs, gclid e fbclid.
+  var q = window.DRO ? DRO.attributionQuery().toString() : '';
+  document.querySelectorAll('a.logo').forEach(function (a) { a.href = 'plus' + (q ? '?' + q : ''); });
   var buttons = Array.prototype.slice.call(document.querySelectorAll('[data-plan]'));
   var items = buttons.map(function (a, i) { return item(a.getAttribute('data-plan'), i); });
 

@@ -7,6 +7,9 @@
     return new Intl.NumberFormat('en-GB', { style: 'currency', currency: cur.toUpperCase() }).format(cents / 100);
   };
 
+  // Links de volta aos planos mantêm UTMs, gclid e fbclid.
+  document.querySelectorAll('a.logo').forEach(function (a) { a.href = (cfg.plansUrl || 'plus') + '?' + DRO.attributionQuery().toString(); });
+
   if (!plan) {
     $('#checkout').hidden = true;
     $('#no-plan').hidden = false;
