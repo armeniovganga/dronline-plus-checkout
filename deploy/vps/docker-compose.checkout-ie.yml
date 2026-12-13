@@ -1,0 +1,16 @@
+# Serviço a acrescentar ao docker-compose.yml de /home/hermes/dronline-plus (mesma rede do dronline-plus-web).
+# O código fica em /home/hermes/dronline-plus/checkout-ie (clone deste repo) e o .env ao lado, com permissões 600.
+# Nesse .env definir STRIPE_SECRET_KEY_IE, STRIPE_PUBLISHABLE_KEY_IE, STRIPE_WEBHOOK_SECRET_IE
+# e, em live, STRIPE_PRICE_ANNUAL_IE. Não pôr a conta da Irlanda nas variáveis sem sufixo: essas são o Reino Unido.
+services:
+  checkout-ie:
+    build: ./checkout-ie
+    container_name: dronline-plus-checkout-ie
+    env_file: ./checkout-ie/.env
+    environment:
+      HOST: 0.0.0.0
+      PORT: 3000
+    volumes:
+      - ./checkout-ie/data:/app/data
+    restart: unless-stopped
+    # Sem "ports": só o nginx (dronline-plus-web) lhe chega pela rede interna do compose.

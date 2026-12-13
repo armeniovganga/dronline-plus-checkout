@@ -31,12 +31,13 @@
 
   function onPaid(d) {
     $('#paid-plan').textContent = d.plan.name;
-    $('#paid-value').textContent = new Intl.NumberFormat('en-GB', { style: 'currency', currency: d.currency }).format(d.value);
+    var locale = (window.APP_CONFIG && window.APP_CONFIG.locale) || 'en-GB';
+    $('#paid-value').textContent = new Intl.NumberFormat(locale, { style: 'currency', currency: d.currency }).format(d.value);
     show('#state-paid');
 
     if (alreadyTracked(d.transaction_id)) return;
     var plan = window.APP_CONFIG.plans[d.plan.id];
-    var item = plan ? DRO.planItem(plan) : { item_id: 'plus_' + d.plan.id, item_name: d.plan.name, quantity: 1 };
+    var item = plan ? DRO.planItem(plan) : { item_id: 'plus_' + d.plan.id, item_name: d.plan.name, item_category: 'subscription', quantity: 1 };
     item.price = d.value;
     // Um só evento no dataLayer. No GTM: GA4 envia-o como "purchase",
     // Google Ads como conversão e Meta como evento personalizado "complete_payment".

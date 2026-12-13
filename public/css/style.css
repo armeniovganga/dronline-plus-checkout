@@ -136,6 +136,9 @@ details p{margin:.6rem 0 0}
 .summary__title .eyebrow{margin-bottom:.25rem}
 .error{color:var(--err);background:#fdecea;border-radius:10px;padding:.7rem .9rem;font-size:.9rem}
 .secure{display:flex;justify-content:center;gap:.4rem;font-size:.8rem;color:var(--muted);margin:.9rem 0 0}
+.consent-terms{display:flex;gap:.7rem;align-items:flex-start;font-size:.8125rem;font-weight:500;line-height:1.45;color:var(--navy);margin:0 0 1rem}
+.consent-terms input{width:1.05rem;height:1.05rem;margin-top:.2rem;flex:none;accent-color:var(--primary)}
+.summary .price-note{margin:.15rem 0 0;font-size:.8rem;font-weight:500;color:oklch(0.8 0.02 255)}
 
 /* Sucesso */
 .result{text-align:center;max-width:560px;margin:0 auto}
@@ -175,6 +178,7 @@ details p{margin:.6rem 0 0}
   .summary .price-line{font-size:1.45rem;line-height:1.1;margin:0}
   .summary #plan-interval{font-size:.85rem}
   .summary__toggle{display:inline-flex;gap:.25rem;align-items:center;background:none;border:0;padding:.15rem 0 0;color:var(--mint);font:inherit;font-size:.8rem;font-weight:600;cursor:pointer;min-height:28px}
+  .summary .price-note{font-size:.72rem;margin:.1rem 0 0}
   .summary__more{display:none;margin-top:.9rem;padding-top:.9rem;border-top:1px solid var(--navy-line)}
   .summary.is-open .summary__more{display:block}
   .summary__more>p:first-child{margin:0}
