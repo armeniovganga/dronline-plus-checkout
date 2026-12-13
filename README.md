@@ -1,4 +1,4 @@
-# Checkout Dr.Online Plus UK
+# Checkout Dr.Online Plus (UK, Irlanda, Portugal)
 
 Protótipo de um checkout próprio para as subscrições **Dr.Online Plus** do Reino Unido, com o Stripe embebido
 na nossa página, para conseguirmos medir as vendas no GTM, GA4, Google Ads e Meta.
@@ -59,7 +59,7 @@ sequenceDiagram
 | Peça | Tecnologia | Porquê |
 |---|---|---|
 | Backend | **Node.js 22 + Express 5** | Simples, poucas dependências, fácil de alojar. |
-| Pagamentos | **Stripe** (SDK oficial `stripe`, API `2026-11-18`) com **Express Checkout Element** + **Payment Element** | O formulário seguro do Stripe dentro da nossa página: 3DS, Apple Pay / Google Pay / Link e PCI tratados pelo Stripe. Só `card` + `link`, como em produção (sem SEPA, Bacs, Revolut Pay nem Klarna). |
+| Pagamentos | **Stripe** (SDK oficial `stripe`) com **Express Checkout Element** + **Payment Element** | O formulário seguro do Stripe dentro da nossa página. Os métodos são por país, em `countries.js`: Reino Unido `card` + `link` e Express Checkout (Apple Pay / Google Pay / Link); Portugal cartão, Klarna e PayPal, sem wallets; Irlanda cartão e Klarna, com Apple Pay, Link e Amazon Pay. |
 | Subscrições | Stripe Customers + Subscriptions (`default_incomplete`) | A subscrição só fica ativa quando o pagamento é confirmado. |
 | Frontend | HTML, CSS e JavaScript simples (sem framework, sem build) | Páginas leves; o visual segue a dronline.uk (DM Sans, navy, azul, verde-menta). |
 | Tracking | **Google Tag Manager** + dataLayer (formato ecommerce GA4) | Um único ponto de onde saem GA4, Google Ads e Meta. |
@@ -70,11 +70,11 @@ sequenceDiagram
 ### Estrutura
 
 ```
-server.js                 API, páginas e webhook do Stripe
-plans.js                  Planos (preço, moeda, intervalo) — £149/ano e £14.99/mês
-public/
-  checkout.html           Checkout (Express Checkout + Payment Element); mobile-first
-  success.html            Confirmação; dispara complete_payment
+server.js                 API, páginas e webhook do Stripe (país pelo Host)
+countries.js              Configuração por país: planos, métodos, wallets, língua, textos, links legais
+plans.js                  Reexporta os planos do Reino Unido (compatibilidade)
+pages.js                  HTML do checkout e da confirmação, a partir da config do país
+public/                   HTML do checkout e da confirmação é gerado no servidor
   img/dronline-logo-white.png  Logo (servido localmente)
   js/tracking.js          Consentimento, GTM, atribuição e helpers do dataLayer
   js/checkout.js          Cria a subscrição e confirma o pagamento
@@ -124,7 +124,7 @@ No arranque, em test mode, a app cria sozinha o produto "Dr.Online Plus" e os pr
 
 Todos os eventos usam o formato de ecommerce do GA4 e **nunca levam email, nome ou telefone**.
 
-`begin_checkout`, `add_payment_info` e `complete_payment` levam também `event_id` (para deduplicar Meta Pixel/CAPI). No `complete_payment` é determinístico: `purchase_<transaction_id>` (o webhook `invoice.paid` regista o mesmo valor em `data/stripe-events.jsonl`).
+`begin_checkout`, `add_payment_info` e `complete_payment` levam também `event_id` (para deduplicar Meta Pixel/CAPI), `country` (`uk`, `pt` ou `ie`) e a moeda do plano. No `complete_payment` o `event_id` do browser é determinístico: `purchase_<transaction_id>`. O webhook `invoice.paid` guarda o id do evento Stripe em `event_id` (`evt_…`) e esse mesmo id de deduplicação em `capi_event_id` (`data/stripe-events.jsonl`).
 
 | Evento | Quando | Campos |
 |---|---|---|
@@ -177,38 +177,32 @@ script. Ele troca os Payment Links pelo checkout e acrescenta os UTMs, gclid e f
 | `COOKIE_DOMAIN` | `dronline.uk` | Vazio em local. |
 | `PLANS_URL` | `https://dronline.uk/dronlineplus/` | Para onde volta o "Change how you pay" e para onde vão `/`, `/plus` e `/checkout` sem `plan` válido (302, com a query string toda). |
 | `STRIPE_PRICE_ANNUAL`, `STRIPE_PRICE_MONTHLY` | `price_…` | Opcional. Os nomes antigos `STRIPE_PRICE_ANUAL` / `STRIPE_PRICE_MENSAL` continuam a funcionar. |
-| `STRIPE_AUTOMATIC_TAX` | `true` | Opcional. Liga `automatic_tax` nas subscrições; os preços do Stripe têm de ter `tax_behavior` definido. |
+| `STRIPE_AUTOMATIC_TAX` | `true` | Opcional. Liga `automatic_tax` só no Reino Unido. PT/IE usam `STRIPE_AUTOMATIC_TAX_PT` / `STRIPE_AUTOMATIC_TAX_IE`. |
+| `STRIPE_*_UK`, `STRIPE_*_PT`, `STRIPE_*_IE` | vazio | Secret key, publishable key, webhook secret e price ids por país. O sufixo `_UK` tem prioridade sobre o nome sem sufixo. PT/IE vazios = país indisponível (a app arranca na mesma). Ver `.env.example`. |
+| `COOKIE_DOMAIN_PT`, `COOKIE_DOMAIN_IE`, `PLANS_URL_PT`, `PLANS_URL_IE` | vazio | Opcional. Vazio usa `.dronline.pt` / `.dronline.ie` e as URLs de `countries.js`. |
+| `COUNTRY` | vazio | Fallback só quando o host não é `plus.dronline.uk` / `.pt` / `.ie`. |
 | `HOST` | vazio (no preview: `127.0.0.1`) | Interface onde a app escuta. Atrás de um proxy no mesmo servidor, usar `127.0.0.1`. |
 | `BASE_PATH` | vazio (no preview: `/dronline-plus`) | Pasta onde a app corre. Todos os links da app são relativos, por isso funciona na raiz ou numa pasta. |
 | `PUBLIC_BASE_URL`, `PORT` | `http://localhost:3000`, `3000` | |
 
-## Próximo passo: os 3 países (GB, IE, PT)
+## Países
 
-O protótipo está feito para o Reino Unido, mas o mesmo problema existe nos três mercados. A ideia é **uma só app**
-que serve os três, com uma configuração por país:
+A mesma app serve os três mercados. O país vem do host: `plus.dronline.uk` e `www.plus.dronline.uk`, `plus.dronline.pt`, `plus.dronline.ie`. Em `localhost` / `127.0.0.1` o fallback é o Reino Unido; `?country=pt` (ou `ie`) escolhe outro, e o host de produção ignora esse parâmetro. `pt.localhost` também funciona.
 
 | | Reino Unido | Irlanda | Portugal |
 |---|---|---|---|
-| Página de origem | dronline.uk/dronlineplus | (site IE) | doutoronline.pt (Dr.Online Plus) |
-| Subdomínio do checkout | `plus.dronline.uk` | `checkout.<domínio IE>` | `checkout.doutoronline.pt` |
+| Página de planos | https://dronline.uk/dronlineplus/ | https://dronline.ie/dronlineplus/ | https://dronline.pt/dronlineplus/ |
 | Língua | en-GB | en-IE | pt-PT |
 | Moeda | GBP | EUR | EUR |
-| Preços | £149 / £14.99 | a definir | a definir |
-| Conta / preços Stripe | a confirmar se é a mesma conta | a confirmar | a confirmar |
-| GTM, GA4, Ads, Meta | container e contas do UK | do IE | do PT |
-| `COOKIE_DOMAIN` | `dronline.uk` | domínio IE | `doutoronline.pt` |
+| Planos ativos | £149/ano e £14.99/mês | €150/ano | €58,80/ano (4,90 €/mês, faturado anualmente) |
+| Mensal | ativo | na config, desligado | na config, desligado |
+| Métodos | cartão + Link, Express Checkout (Apple Pay, Google Pay, Link) | cartão + Klarna, Express Checkout (Apple Pay, Link, Amazon Pay) | cartão, Klarna, PayPal, sem wallets |
+| Consentimento | frase com link para os termos | nenhum | caixa obrigatória, PT/EN |
+| GTM | `GTM_ID` (agora `GTM-W94XS28Z` nos três) | o mesmo | o mesmo |
 
-O que muda no código:
+Sem `STRIPE_SECRET_KEY_PT` + `STRIPE_PUBLISHABLE_KEY_PT` (ou `_IE`), esse país fica indisponível: `/`, `/plus` e `/checkout` respondem 302 para a página de planos, com a query string (`utm_*`, `gclid`, `fbclid`, `_gl`, …). A app arranca com só as chaves do Reino Unido.
 
-1. `plans.js` passa a `markets.js`, com um bloco por país: planos, moeda, língua, URL da página de planos,
-   `GTM_ID` e domínio dos cookies.
-2. O país é escolhido pelo **domínio** do pedido (cada subdomínio aponta para a mesma app) ou por `?market=` em local.
-3. Os textos das páginas saem para um ficheiro de traduções por língua (en-GB, en-IE, pt-PT).
-4. O `metadata` da subscrição no Stripe passa a levar `market`, para relatórios e reconciliação por país.
-5. Os eventos do dataLayer ficam iguais em todos os países (mesmos nomes e campos), com a moeda de cada mercado
-   e um campo `market`. Assim, a configuração do GTM é a mesma em todo o lado.
-
-O que é preciso decidir por país antes de avançar: preços, conta do Stripe, container GTM e o subdomínio.
+Preços, métodos, wallets, textos, links legais e o destino do redirect estão em `countries.js`. Chaves, segredo do webhook e price ids vêm do ambiente (`.env.example`). O `metadata` da subscrição inclui `country`. Os eventos do dataLayer têm os mesmos nomes, `item_id` `plus_annual` / `plus_monthly`, a moeda do país e o campo `country`.
 
 ## Preview: preview.gangasdigital.pt/dronline-plus
 

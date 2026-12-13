@@ -3,8 +3,10 @@
   var params = new URLSearchParams(location.search);
   var plan = Object.hasOwn(cfg.plans, params.get('plan')) ? cfg.plans[params.get('plan')] : null;
   var $ = function (s) { return document.querySelector(s); };
+  var copy = cfg.copy || {};
+  var errors = copy.errors || {};
   var fmt = function (cents, cur) {
-    return new Intl.NumberFormat('en-GB', { style: 'currency', currency: cur.toUpperCase() }).format(cents / 100);
+    return new Intl.NumberFormat(cfg.locale || 'en-GB', { style: 'currency', currency: cur.toUpperCase() }).format(cents / 100);
   };
 
   // Links de volta aos planos mantêm UTMs, gclid e fbclid.
@@ -28,6 +30,11 @@
   $('#plan-price').textContent = fmt(plan.amount, plan.currency);
   $('#plan-interval').textContent = '/' + plan.intervalLabel;
   $('#plan-total').textContent = fmt(plan.amount, plan.currency);
+  var priceNote = $('#plan-price-note');
+  if (priceNote && plan.priceNote) {
+    priceNote.textContent = plan.priceNote;
+    priceNote.hidden = false;
+  }
   $('#change-plan').href = plansLink();
   if (cfg.testMode) $('#test-badge').hidden = false;
 
@@ -36,22 +43,21 @@
   toggle.addEventListener('click', function () {
     var open = $('#summary').classList.toggle('is-open');
     toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-    toggle.firstChild.textContent = open ? 'Hide ' : 'Details ';
+    toggle.firstChild.textContent = (open ? (copy.hide || 'Hide') : (copy.details || 'Details')) + ' ';
     toggle.lastElementChild.textContent = open ? '▴' : '▾';
   });
 
   var ecommerce = { currency: plan.currency.toUpperCase(), value: plan.amount / 100, items: [DRO.planItem(plan)] };
   DRO.pushEcommerce('begin_checkout', ecommerce, { plan_id: plan.id });
 
-  // Stripe: Express Checkout (Apple Pay / Google Pay / Link) + Payment Element (modo "deferred":
-  // a subscrição só é criada ao submeter). Só cartão e Link, como no checkout de produção do Stripe UK.
-  var METHODS = ['card', 'link'];
-  var stripe = Stripe(cfg.stripePublishableKey, { locale: 'en-GB' });
-  var elements = stripe.elements({
+  // Stripe: Express Checkout + Payment Element (modo "deferred": a subscrição só é criada ao submeter).
+  // Métodos e wallets vêm da configuração do país. No Reino Unido: cartão + Link, e Apple Pay / Google Pay / Link.
+  var stripe = Stripe(cfg.stripePublishableKey, { locale: cfg.stripeLocale || 'en-GB' });
+  var elementsOptions = {
     mode: 'subscription',
     amount: plan.amount,
     currency: plan.currency,
-    paymentMethodTypes: METHODS,
+    paymentMethodTypes: cfg.paymentMethods,
     fonts: [{ cssSrc: 'https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&display=swap' }],
     appearance: {
       theme: 'stripe',
@@ -65,22 +71,29 @@
       },
       rules: { '.Tab--selected': { borderColor: '#1a7fe8' }, '.Label': { fontWeight: '600', color: '#0c1b33' } },
     },
-  });
+  };
+  if (cfg.paymentMethodOrder && cfg.paymentMethodOrder.length) elementsOptions.paymentMethodOrder = cfg.paymentMethodOrder;
+  var elements = stripe.elements(elementsOptions);
 
-  var expressCheckoutElement = elements.create('expressCheckout', {
-    paymentMethods: { applePay: 'auto', googlePay: 'auto', link: 'auto' },
-    buttonHeight: 48,
-  });
-  expressCheckoutElement.mount('#express-checkout-element');
-  expressCheckoutElement.on('ready', function (event) {
-    var available = event && event.availablePaymentMethods;
-    var any = !!available && Object.keys(available).some(function (k) { return available[k]; });
-    $('#express-divider').hidden = !any;
-    $('#express-checkout-element').hidden = !any;
-  });
-  expressCheckoutElement.on('click', function (event) { event.resolve({ emailRequired: true }); });
+  var expressCheckoutElement = null;
+  if (cfg.expressCheckout) {
+    expressCheckoutElement = elements.create('expressCheckout', {
+      paymentMethods: cfg.expressCheckout,
+      buttonHeight: 48,
+    });
+    expressCheckoutElement.mount('#express-checkout-element');
+    expressCheckoutElement.on('ready', function (event) {
+      var available = event && event.availablePaymentMethods;
+      var any = !!available && Object.keys(available).some(function (k) { return available[k]; });
+      var divider = $('#express-divider');
+      if (divider) divider.hidden = !any;
+      var slot = $('#express-checkout-element');
+      if (slot) slot.hidden = !any;
+    });
+    expressCheckoutElement.on('click', function (event) { event.resolve({ emailRequired: true }); });
+  }
 
-  var paymentElement = elements.create('payment', { layout: 'tabs' });
+  var paymentElement = elements.create('payment', { layout: cfg.paymentElementLayout || 'tabs' });
   paymentElement.mount('#payment-element');
   paymentElement.on('ready', function () { $('#pay').disabled = false; });
 
@@ -92,7 +105,7 @@
   function showError(msg) { errorBox.textContent = msg; errorBox.hidden = !msg; }
   function setLoading(on) {
     $('#pay').disabled = on;
-    $('#pay').textContent = on ? 'Processing…' : 'Pay and subscribe';
+    $('#pay').textContent = on ? (copy.processing || 'Processing…') : (copy.pay || 'Pay and subscribe');
   }
 
   // add_payment_info: uma só vez por visita, venha do formulário ou do Express Checkout.
@@ -105,13 +118,15 @@
   // Cria Customer + Subscription (com a atribuição UTM/gclid/fbclid) e devolve o client secret.
   async function ensureSubscription(email, name) {
     if (pending && pending.email === email) return pending;
+    var payload = { plan: plan.id, email: email, name: name, attribution: DRO.getAttribution() };
+    if (cfg.consentRequired) payload.termsAccepted = true;
     var res = await fetch('api/subscriptions', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ plan: plan.id, email: email, name: name, attribution: DRO.getAttribution() }),
+      body: JSON.stringify(payload),
     });
     var data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Something went wrong.');
+    if (!res.ok) throw new Error(data.error || errors.generic || 'Something went wrong.');
     pending = { email: email, subscriptionId: data.subscriptionId, clientSecret: data.clientSecret };
     return pending;
   }
@@ -120,15 +135,24 @@
     return new URL('success?subscription_id=' + encodeURIComponent(sub.subscriptionId), location.href).href;
   }
 
-  // Express Checkout (Apple Pay / Google Pay / Link)
-  expressCheckoutElement.on('confirm', async function (event) {
+  function consentOk() {
+    if (!cfg.consentRequired) return true;
+    var box = $('#terms-consent');
+    if (box && box.checked) return true;
+    showError(errors.consentRequired || 'Please accept the terms to continue.');
+    return false;
+  }
+
+  // Express Checkout (Apple Pay / Google Pay / Link / Amazon Pay, conforme o país)
+  if (expressCheckoutElement) expressCheckoutElement.on('confirm', async function (event) {
     showError('');
     var billing = event.billingDetails || {};
     var email = (billing.email || '').trim();
     var name = (billing.name || '').trim();
-    trackPaymentInfo();
     try {
-      if (!email) throw new Error('We need an email address to set up your subscription.');
+      if (!consentOk()) throw new Error(errors.consentRequired || 'Please accept the terms to continue.');
+      if (!email) throw new Error(errors.emailRequired || 'We need an email address to set up your subscription.');
+      trackPaymentInfo();
       var submit = await elements.submit();
       if (submit.error) throw new Error(submit.error.message);
       var sub = await ensureSubscription(email, name);
@@ -140,7 +164,7 @@
       // Só chega aqui se houver erro; em caso de sucesso o Stripe redireciona para /success.
       if (result.error) throw new Error(result.error.message);
     } catch (err) {
-      showError(err && err.message ? err.message : 'We couldn\'t complete the payment. Please try again.');
+      showError(err && err.message ? err.message : (errors.paymentFailed || 'We couldn\'t complete the payment. Please try again.'));
       if (event.paymentFailed) event.paymentFailed({ reason: 'fail' });
     }
   });
@@ -152,6 +176,7 @@
     var email = $('#email').value.trim();
     var name = $('#name').value.trim();
     if (!form.reportValidity()) return;
+    if (!consentOk()) return;
     setLoading(true);
     trackPaymentInfo();
 
@@ -171,7 +196,7 @@
       // Só chega aqui se houver erro; em caso de sucesso o Stripe redireciona para /success.
       if (result.error) showError(result.error.message);
     } catch (err) {
-      showError(err && err.message ? err.message : 'We couldn\'t complete the payment. Check your connection and try again.');
+      showError(err && err.message ? err.message : (errors.paymentFailedNetwork || 'We couldn\'t complete the payment. Check your connection and try again.'));
     }
     setLoading(false);
   });

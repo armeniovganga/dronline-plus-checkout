@@ -82,31 +82,49 @@
     applyConsent({ statistics: statistics, marketing: marketing });
   }
 
+  function esc(value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, function (ch) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch];
+    });
+  }
+
   function showBanner() {
+    var t = (cfg.copy && cfg.copy.cookies) || {
+      ariaLabel: 'Cookie preferences',
+      title: 'Cookies',
+      more: 'We use necessary cookies to process your payment and, if you agree, statistics and marketing cookies to measure our campaigns. We never share health information.',
+      short: ' We use cookies to process your payment and, if you agree, to measure our campaigns.',
+      necessary: 'Necessary',
+      statistics: 'Statistics',
+      marketing: 'Marketing',
+      preferences: 'Preferences',
+      save: 'Save choices',
+      deny: 'Necessary only',
+      accept: 'Accept all',
+    };
     var el = document.createElement('div');
     el.className = 'consent';
     el.setAttribute('role', 'dialog');
-    el.setAttribute('aria-label', 'Cookie preferences');
+    el.setAttribute('aria-label', t.ariaLabel);
     el.innerHTML =
-      '<p><strong>Cookies</strong> <span class="consent__more">We use necessary cookies to process your payment and, if you agree, ' +
-      'statistics and marketing cookies to measure our campaigns. We never share health information.</span>' +
-      '<span class="consent__short"> We use cookies to process your payment and, if you agree, to measure our campaigns.</span></p>' +
+      '<p><strong>' + esc(t.title) + '</strong> <span class="consent__more">' + esc(t.more) + '</span>' +
+      '<span class="consent__short">' + esc(t.short) + '</span></p>' +
       '<div class="consent__prefs" hidden>' +
-      '<label><input type="checkbox" checked disabled> Necessary</label>' +
-      '<label><input type="checkbox" data-c="statistics"> Statistics</label>' +
-      '<label><input type="checkbox" data-c="marketing"> Marketing</label>' +
+      '<label><input type="checkbox" checked disabled> ' + esc(t.necessary) + '</label>' +
+      '<label><input type="checkbox" data-c="statistics"> ' + esc(t.statistics) + '</label>' +
+      '<label><input type="checkbox" data-c="marketing"> ' + esc(t.marketing) + '</label>' +
       '</div>' +
       '<div class="consent__actions">' +
-      '<button type="button" class="btn btn--ghost" data-a="prefs">Preferences</button>' +
-      '<button type="button" class="btn btn--ghost" data-a="deny">Necessary only</button>' +
-      '<button type="button" class="btn" data-a="accept">Accept all</button>' +
+      '<button type="button" class="btn btn--ghost" data-a="prefs">' + esc(t.preferences) + '</button>' +
+      '<button type="button" class="btn btn--ghost" data-a="deny">' + esc(t.deny) + '</button>' +
+      '<button type="button" class="btn" data-a="accept">' + esc(t.accept) + '</button>' +
       '</div>';
     el.addEventListener('click', function (e) {
       var a = e.target.getAttribute('data-a');
       if (!a) return;
       var prefs = el.querySelector('.consent__prefs');
       if (a === 'prefs') {
-        if (prefs.hidden) { prefs.hidden = false; e.target.textContent = 'Save choices'; return; }
+        if (prefs.hidden) { prefs.hidden = false; e.target.textContent = t.save; return; }
         saveConsent(el.querySelector('[data-c=statistics]').checked, el.querySelector('[data-c=marketing]').checked);
       } else {
         saveConsent(a === 'accept', a === 'accept');
@@ -172,13 +190,14 @@
   function pushEcommerce(event, ecommerce, extra) {
     window.dataLayer.push({ ecommerce: null });
     var payload = { event: event, event_id: newEventId(event), ecommerce: ecommerce };
+    if (cfg.country) payload.country = cfg.country;
     for (var k in extra || {}) payload[k] = extra[k];
     window.dataLayer.push(payload);
   }
 
   function planItem(plan) {
     return {
-      item_id: 'plus_' + plan.id,
+      item_id: plan.itemId || ('plus_' + plan.id),
       item_name: plan.name,
       item_category: 'subscription',
       price: plan.amount / 100,

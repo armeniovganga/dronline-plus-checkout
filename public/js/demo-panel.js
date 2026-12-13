@@ -61,6 +61,7 @@
     if (ec.transaction_id) bits.push('transaction_id: ' + ec.transaction_id);
     if (ec.value != null) bits.push('value: ' + ec.value + ' ' + (ec.currency || ''));
     if (e.plan_id) bits.push('plan: ' + e.plan_id);
+    if (e.country) bits.push('country: ' + e.country);
     if (e.event_id) bits.push('event_id: ' + e.event_id);
     if (e.event === 'consent_ready') bits.push('statistics: ' + e.consent_statistics + ' · marketing: ' + e.consent_marketing);
     return bits.join(' · ');
@@ -77,7 +78,7 @@
     if (!e || typeof e !== 'object' || !e.event || SKIP[e.event] || /^gtm\./.test(e.event)) return;
     // O consentimento só aparece uma vez na jornada.
     if (!fromLog && e.event === 'consent_ready' && log.some(function (x) { return x.event === 'consent_ready'; })) return;
-    if (!fromLog) { log.push({ event: e.event, ecommerce: e.ecommerce, plan_id: e.plan_id, event_id: e.event_id, consent_statistics: e.consent_statistics, consent_marketing: e.consent_marketing, t: Date.now(), page: PAGE }); saveLog(log); }
+    if (!fromLog) { log.push({ event: e.event, ecommerce: e.ecommerce, plan_id: e.plan_id, country: e.country, event_id: e.event_id, consent_statistics: e.consent_statistics, consent_marketing: e.consent_marketing, t: Date.now(), page: PAGE }); saveLog(log); }
     var li = document.createElement('li');
     if (e.event === 'complete_payment') li.className = 'hot';
     var t = new Date(fromLog ? e.t : Date.now()).toLocaleTimeString('en-GB');
