@@ -17,7 +17,7 @@
     select_item: 'Chose a plan',
     begin_checkout: 'Started checkout',
     add_payment_info: 'Entered payment details',
-    complete_payment: 'Payment completed → GA4 purchase · Google Ads conversion · Meta complete_payment',
+    purchase: 'Payment completed → GA4 purchase · Google Ads conversion · Meta complete_payment',
     consent_ready: 'Cookie consent applied',
   };
   var LOG = 'dro_demo_log';
@@ -79,7 +79,7 @@
     if (!fromLog && e.event === 'consent_ready' && log.some(function (x) { return x.event === 'consent_ready'; })) return;
     if (!fromLog) { log.push({ event: e.event, ecommerce: e.ecommerce, plan_id: e.plan_id, event_id: e.event_id, consent_statistics: e.consent_statistics, consent_marketing: e.consent_marketing, t: Date.now(), page: PAGE }); saveLog(log); }
     var li = document.createElement('li');
-    if (e.event === 'complete_payment') li.className = 'hot';
+    if (e.event === 'purchase') li.className = 'hot';
     var t = new Date(fromLog ? e.t : Date.now()).toLocaleTimeString('en-GB');
     li.innerHTML = '<b>' + (LABEL[e.event] || e.event) + '</b><code>' + e.event + '</code> <span class="kv">' + t + '</span>' +
       (summary(e) ? '<div class="kv"></div>' : '');

@@ -38,10 +38,11 @@
     var plan = window.APP_CONFIG.plans[d.plan.id];
     var item = plan ? DRO.planItem(plan) : { item_id: 'plus_' + d.plan.id, item_name: d.plan.name, quantity: 1 };
     item.price = d.value;
-    // Um só evento no dataLayer. No GTM: GA4 envia-o como "purchase",
-    // Google Ads como conversão e Meta como evento personalizado "complete_payment".
+    // Um só evento no dataLayer: "purchase" (GA4 ecommerce), o mesmo que os sites já usam.
+    // No GTM, as tags de compra existentes enviam-no ao GA4 (purchase), ao Google Ads (conversão)
+    // e à Meta (evento personalizado "complete_payment").
     // Sem email, nome, telefone ou qualquer dado pessoal.
-    DRO.pushEcommerce('complete_payment', {
+    DRO.pushEcommerce('purchase', {
       transaction_id: d.transaction_id,
       value: d.value,
       currency: d.currency,

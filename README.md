@@ -50,7 +50,7 @@ sequenceDiagram
     U->>S: Confirma o pagamento (3DS se preciso)
     S-->>C: Redireciona para /success
     C->>S: Confirma que a fatura está paga
-    C->>G: complete_payment (transaction_id, valor, moeda)
+    C->>G: purchase (transaction_id, valor, moeda)
     S-->>C: Webhook invoice.paid (validação e reconciliação)
 ```
 
@@ -74,7 +74,7 @@ server.js                 API, páginas e webhook do Stripe
 plans.js                  Planos (preço, moeda, intervalo) — £149/ano e £14.99/mês
 public/
   checkout.html           Checkout (Express Checkout + Payment Element); mobile-first
-  success.html            Confirmação; dispara complete_payment
+  success.html            Confirmação; dispara purchase
   img/dronline-logo-white.png  Logo (servido localmente)
   js/tracking.js          Consentimento, GTM, atribuição e helpers do dataLayer
   js/checkout.js          Cria a subscrição e confirma o pagamento
@@ -95,7 +95,7 @@ http://localhost:3000/checkout?plan=annual&demo=1&utm_source=google&utm_medium=c
 ```
 
 Pagar com o cartão de teste `4242 4242 4242 4242`, validade `12/30`, CVC `123`.
-O painel **"Tracking events"** mostra cada evento a acontecer, página a página, até ao `complete_payment` com o
+O painel **"Tracking events"** mostra cada evento a acontecer, página a página, até ao `purchase` com o
 `transaction_id` e o valor. No Stripe (test mode), a subscrição aparece com os UTMs e o gclid em `metadata`.
 `?demo=0` desliga o painel.
 
@@ -124,7 +124,7 @@ No arranque, em test mode, a app cria sozinha o produto "Dr.Online Plus" e os pr
 
 Todos os eventos usam o formato de ecommerce do GA4 e **nunca levam email, nome ou telefone**.
 
-`begin_checkout`, `add_payment_info` e `complete_payment` levam também `event_id` (para deduplicar Meta Pixel/CAPI). No `complete_payment` é determinístico: `purchase_<transaction_id>` (o webhook `invoice.paid` regista o mesmo valor em `data/stripe-events.jsonl`).
+`begin_checkout`, `add_payment_info` e `purchase` levam também `event_id` (para deduplicar Meta Pixel/CAPI). No `purchase` é determinístico: `purchase_<transaction_id>` (o webhook `invoice.paid` regista o mesmo valor em `data/stripe-events.jsonl`).
 
 | Evento | Quando | Campos |
 |---|---|---|
@@ -133,7 +133,7 @@ Todos os eventos usam o formato de ecommerce do GA4 e **nunca levam email, nome 
 | `select_item` | clique num plano (só no site WordPress, não nesta app) | `ecommerce.items` (o plano), `plan_id` |
 | `begin_checkout` | abre o checkout | `ecommerce.value`, `currency`, `items`, `plan_id` |
 | `add_payment_info` | primeiro clique em pagar (formulário ou Express Checkout), uma vez por visita | idem |
-| `complete_payment` | pagamento confirmado pelo servidor | `ecommerce.transaction_id` (ID da fatura), `value`, `currency`, `items`, `plan_id`, `subscription_id` |
+| `purchase` | pagamento confirmado pelo servidor | `ecommerce.transaction_id` (ID da fatura), `value`, `currency`, `items`, `plan_id`, `subscription_id` |
 
 A compra dispara **uma única vez por `transaction_id`**, mesmo que a página de confirmação seja recarregada.
 Os parâmetros que o Stripe acrescenta ao URL no regresso (incluindo o `client_secret`) são removidos antes de o GTM
@@ -141,11 +141,13 @@ ler o `page_location`.
 
 ### Configuração no GTM
 
-- **GA4**: tag de evento com o nome **`purchase`**, trigger = evento personalizado `complete_payment`,
+- **GA4**: tag de evento com o nome **`purchase`**, trigger = evento personalizado `purchase` (o mesmo das
+  compras que os sites já medem),
   com "Send ecommerce data" ligado (fonte: dataLayer).
 - **Google Ads**: tag de conversão no mesmo trigger, com valor `{{DLV - ecommerce.value}}`, moeda e
   ID de transação `{{DLV - ecommerce.transaction_id}}`.
-- **Meta**: `fbq('trackCustom', 'complete_payment', {value, currency}, {eventID: transaction_id})` no mesmo trigger.
+- **Meta**: no mesmo trigger `purchase`, a tag envia o evento personalizado `complete_payment`
+  (`fbq('trackCustom', 'complete_payment', {value, currency}, {eventID: transaction_id})`).
   **Não usar `Purchase` nem `Subscribe`** (restrições da Meta para medicamentos).
 - Nas tags de marketing, ligar "Additional consent checks" (`ad_storage`). GA4 e Ads respeitam o Consent Mode v2.
 - Na tag Google do GA4, `cookie_domain` em `auto`: no subdomínio o `_ga` fica em `.dronline.uk` e o utilizador é o
