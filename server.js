@@ -1,9 +1,9 @@
 import express from 'express';
 import Stripe from 'stripe';
-import { appendFile, mkdir } from 'node:fs/promises';
+import { appendFile, mkdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PLANS, LEGACY_PLAN_IDS, PRODUCT_NAME, ATTRIBUTION_KEYS } from './plans.js';
+import { COUNTRY, PLANS, LEGACY_PLAN_IDS, PRODUCT_NAME, ATTRIBUTION_KEYS } from './plans.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const {
@@ -13,7 +13,8 @@ const {
   GTM_ID = '',
   COOKIE_DOMAIN = '',
   PUBLIC_BASE_URL = 'http://localhost:3000',
-  PLANS_URL = 'https://dronline.uk/dronlineplus/',
+  PLANS_URL = '', // vazio = página Plus do país (countries.js)
+  PAYMENT_METHODS = '', // ex.: card,link — vazio = os do país (countries.js)
   BASE_PATH = '', // ex.: /dronline-plus quando corre numa pasta (preview.gangasdigital.pt/dronline-plus)
   STRIPE_PRICE_ANNUAL = '',
   STRIPE_PRICE_MONTHLY = '',
@@ -24,6 +25,9 @@ const {
   PORT = 3000,
   HOST, // ex.: 127.0.0.1 quando corre atrás de um proxy no mesmo servidor
 } = process.env;
+
+const PLANS_PAGE = PLANS_URL || COUNTRY.plansUrl;
+const METHODS = PAYMENT_METHODS ? PAYMENT_METHODS.split(',').map((s) => s.trim()).filter(Boolean) : COUNTRY.paymentMethods;
 
 if (!STRIPE_SECRET_KEY || !STRIPE_PUBLISHABLE_KEY) {
   console.error('Faltam STRIPE_SECRET_KEY e/ou STRIPE_PUBLISHABLE_KEY no .env');
@@ -156,7 +160,13 @@ app.get('/config.js', (_req, res) => {
       stripePublishableKey: STRIPE_PUBLISHABLE_KEY,
       gtmId: GTM_ID,
       cookieDomain: COOKIE_DOMAIN,
-      plansUrl: PLANS_URL,
+      plansUrl: PLANS_PAGE,
+      country: COUNTRY.code,
+      locale: COUNTRY.locale,
+      stripeLocale: COUNTRY.stripeLocale,
+      paymentMethods: METHODS,
+      requireTermsCheckbox: COUNTRY.requireTermsCheckbox,
+      t: COUNTRY.t,
       testMode: TEST_MODE,
       plans,
     })};`,
@@ -165,9 +175,10 @@ app.get('/config.js', (_req, res) => {
 
 // 1) Cria o Customer e a Subscription (incompleta até o pagamento ser confirmado).
 app.post('/api/subscriptions', async (req, res) => {
-  const { plan: planId, email, name, attribution } = req.body ?? {};
+  const { plan: planId, email, name, attribution, terms } = req.body ?? {};
   const plan = has(PLANS, planId) ? PLANS[planId] : undefined;
   if (!plan) return res.status(400).json({ error: 'Invalid plan.' });
+  if (COUNTRY.requireTermsCheckbox && terms !== true) return res.status(400).json({ error: COUNTRY.t.terms_required });
   if (!priceIds[plan.id]) {
     try { await ensurePrices(); } catch (err) { console.error('ensurePrices:', err.message); }
     if (!priceIds[plan.id]) return res.status(503).json({ error: 'Checkout is unavailable right now. Please try again shortly.' });
@@ -187,9 +198,12 @@ app.post('/api/subscriptions', async (req, res) => {
       items: [{ price: priceIds[plan.id] }],
       payment_behavior: 'default_incomplete',
       // Mesmos métodos que o checkout de produção do Stripe UK: cartão (inclui Apple Pay / Google Pay) e Link.
-      payment_settings: { payment_method_types: ['card', 'link'], save_default_payment_method: 'on_subscription' },
+      payment_settings: { payment_method_types: METHODS, save_default_payment_method: 'on_subscription' },
       ...(STRIPE_AUTOMATIC_TAX === 'true' ? { automatic_tax: { enabled: true } } : {}),
-      metadata: { plan: plan.id, source: 'checkout-plus', ...attr },
+      metadata: {
+        plan: plan.id, country: COUNTRY.code, source: 'checkout-plus', ...attr,
+        ...(COUNTRY.requireTermsCheckbox ? { terms_accepted_at: new Date().toISOString() } : {}),
+      },
       expand: ['latest_invoice.confirmation_secret'],
     });
     const clientSecret = subscription.latest_invoice?.confirmation_secret?.client_secret;
@@ -230,7 +244,27 @@ app.get('/api/subscriptions/:id/confirmation', async (req, res) => {
 // Páginas
 // A página de planos vive em dronline.uk/dronlineplus; aqui só existem /checkout e /success.
 // Quem chega sem plano válido volta para lá, com a query string intacta (utm_*, gclid, fbclid, msclkid, _gl, ...).
-const page = (file) => (_req, res) => res.sendFile(path.join(__dirname, 'public', file));
+// As páginas são modelos com {{chave}}: textos do país (countries.js → t) e alguns valores fixos.
+const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const TEMPLATE_VARS = {
+  ...COUNTRY.t,
+  lang: COUNTRY.lang,
+  plans_url: PLANS_PAGE,
+  plans_url_anchor: PLANS_PAGE + (COUNTRY.plansAnchor || ''),
+  site_url: COUNTRY.siteUrl,
+  terms_url: COUNTRY.termsUrl,
+};
+const rendered = {};
+async function renderPage(file) {
+  if (!rendered[file]) {
+    const tpl = await readFile(path.join(__dirname, 'public', file), 'utf8');
+    rendered[file] = tpl.replace(/\{\{(\w+)\}\}/g, (m, key) => (Object.hasOwn(TEMPLATE_VARS, key) ? escapeHtml(TEMPLATE_VARS[key]) : m));
+  }
+  return rendered[file];
+}
+const page = (file) => async (_req, res, next) => {
+  try { res.type('html').send(await renderPage(file)); } catch (err) { next(err); }
+};
 const mountPrefix = MOUNT === '/' ? '' : MOUNT;
 const has = (obj, key) => typeof key === 'string' && Object.hasOwn(obj, key);
 const rawQuery = (req) => req.originalUrl.split('?').slice(1).join('?'); // sem re-codificar nada
@@ -242,7 +276,7 @@ function withQuery(base, pairs) {
 function redirectToPlans(req, res) {
   // 'plan' é um parâmetro nosso; o resto passa tal e qual.
   const pairs = rawQuery(req).split('&').filter((p) => p && paramName(p) !== 'plan');
-  res.redirect(302, withQuery(PLANS_URL, pairs));
+  res.redirect(302, withQuery(PLANS_PAGE, pairs));
 }
 app.get('/', redirectToPlans);
 app.get('/plus', redirectToPlans);
@@ -257,7 +291,9 @@ app.get('/checkout', (req, res, next) => {
 });
 app.get('/success', page('success.html'));
 app.get('/sucesso', (req, res) => res.redirect(302, withQuery(mountPrefix + '/success', rawQuery(req).split('&'))));
-app.get('/healthz', (_req, res) => res.json({ ok: true, testMode: TEST_MODE }));
+app.get('/healthz', (_req, res) => res.json({ ok: true, testMode: TEST_MODE, country: COUNTRY.code }));
+// Os .html são modelos: só se servem pelas rotas acima, já com os textos do país.
+app.use((req, res, next) => (req.path.endsWith('.html') ? res.status(404).end() : next()));
 app.use(express.static(path.join(__dirname, 'public'), { index: false }));
 
 try {

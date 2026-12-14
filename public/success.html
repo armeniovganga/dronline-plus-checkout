@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="en-GB">
+<html lang="{{lang}}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" href="data:,">
-  <title>Subscription confirmed</title>
+  <title>{{success_title}}</title>
   <meta name="robots" content="noindex">
   <script src="config.js"></script>
   <script src="js/tracking.js"></script>
@@ -16,26 +16,26 @@
 <body>
   <header class="site-header">
     <div class="wrap">
-      <a class="logo" href="https://dronline.uk/dronlineplus/"><img src="img/dronline-logo-white.png" alt="Dr.Online"></a>
+      <a class="logo" href="{{plans_url}}"><img src="img/dronline-logo-white.png" alt="Dr.Online"></a>
     </div>
   </header>
   <main class="page">
     <div class="wrap">
       <section id="state-loading" class="panel result">
         <div class="spinner" aria-hidden="true"></div>
-        <h1>Confirming your payment…</h1>
+        <h1>{{confirming}}</h1>
       </section>
       <section id="state-paid" class="panel result" hidden>
         <div class="check" aria-hidden="true">✓</div>
-        <h1>Welcome to Dr.Online Plus</h1>
-        <p>Your <strong id="paid-plan"></strong> is active. Amount paid: <strong id="paid-value"></strong>.</p>
-        <p class="muted">We've emailed your receipt and the next steps to book your first appointment.</p>
-        <a class="btn" href="https://dronline.uk/">Go to Dr.Online</a>
+        <h1>{{welcome}}</h1>
+        <p>{{paid_your}} <strong id="paid-plan"></strong> {{paid_active}} <strong id="paid-value"></strong>.</p>
+        <p class="muted">{{paid_next}}</p>
+        <a class="btn" href="{{site_url}}">{{go_site}}</a>
       </section>
       <section id="state-failed" class="panel result" hidden>
-        <h1>We couldn't confirm your payment</h1>
-        <p class="muted">If the payment didn't go through, you haven't been charged. Please try again.</p>
-        <a class="btn" href="https://dronline.uk/dronlineplus/#pricing">Back to plans</a>
+        <h1>{{failed_title}}</h1>
+        <p class="muted">{{failed_text}}</p>
+        <a class="btn" href="{{plans_url_anchor}}">{{back_to_plans}}</a>
       </section>
     </div>
   </main>

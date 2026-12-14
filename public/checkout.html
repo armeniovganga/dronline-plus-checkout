@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="en-GB">
+<html lang="{{lang}}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" href="data:,">
-  <title>Checkout Dr.Online Plus</title>
+  <title>{{checkout_title}}</title>
   <meta name="robots" content="noindex">
   <script src="config.js"></script>
   <script src="js/tracking.js"></script>
@@ -17,16 +17,16 @@
 <body>
   <header class="site-header">
     <div class="wrap">
-      <a class="logo" href="https://dronline.uk/dronlineplus/"><img src="img/dronline-logo-white.png" alt="Dr.Online"></a>
-      <span id="test-badge" class="badge" hidden>Test mode</span>
+      <a class="logo" href="{{plans_url}}"><img src="img/dronline-logo-white.png" alt="Dr.Online"></a>
+      <span id="test-badge" class="badge" hidden>{{test_mode}}</span>
     </div>
   </header>
   <main class="page">
     <div class="wrap">
       <section id="no-plan" class="panel result" hidden>
-        <h1>Choose a plan</h1>
-        <p class="muted">We couldn't find the plan you chose.</p>
-        <a class="btn" href="https://dronline.uk/dronlineplus/">See plans</a>
+        <h1>{{no_plan_title}}</h1>
+        <p class="muted">{{no_plan_text}}</p>
+        <a class="btn" href="{{plans_url}}">{{see_plans}}</a>
       </section>
 
       <div id="checkout" class="checkout">
@@ -38,38 +38,39 @@
             </div>
             <div class="summary__price">
               <p class="price-line"><span id="plan-price"></span><span id="plan-interval"></span></p>
-              <button id="summary-toggle" class="summary__toggle" type="button" aria-expanded="false" aria-controls="summary-more">Details <span aria-hidden="true">▾</span></button>
+              <button id="summary-toggle" class="summary__toggle" type="button" aria-expanded="false" aria-controls="summary-more">{{details}} <span aria-hidden="true">▾</span></button>
             </div>
           </div>
           <div id="summary-more" class="summary__more">
             <p id="plan-desc" class="muted"></p>
             <ul class="perks">
-              <li>GP appointments when you need them (T&amp;Cs apply)</li>
-              <li>The same GP, every time</li>
-              <li>Refund within 14 days if you're not happy</li>
+              <li>{{perk_1}}</li>
+              <li>{{perk_2}}</li>
+              <li>{{perk_3}}</li>
             </ul>
             <hr>
-            <div class="row"><span>Total today</span><strong id="plan-total"></strong></div>
-            <p class="muted small">Renews automatically. Cancel any time before renewal.</p>
-            <a id="change-plan" class="small" href="https://dronline.uk/dronlineplus/">Change how you pay</a>
+            <div class="row"><span>{{total_today}}</span><strong id="plan-total"></strong></div>
+            <p class="muted small">{{renews}}</p>
+            <a id="change-plan" class="small" href="{{plans_url}}">{{change_plan}}</a>
           </div>
         </aside>
 
         <form id="payment-form" class="panel" novalidate>
-          <h2>Payment details</h2>
+          <h2>{{payment_details}}</h2>
           <div id="express-checkout-element"></div>
-          <div id="express-divider" class="divider" hidden><span>OR</span></div>
-          <label class="field">Email
-            <input id="email" type="email" autocomplete="email" inputmode="email" required placeholder="name@example.com">
+          <div id="express-divider" class="divider" hidden><span>{{or}}</span></div>
+          <label class="field">{{email}}
+            <input id="email" type="email" autocomplete="email" inputmode="email" required placeholder="{{email_placeholder}}">
           </label>
-          <label class="field">Full name
-            <input id="name" type="text" autocomplete="name" placeholder="First and last name">
+          <label class="field">{{full_name}}
+            <input id="name" type="text" autocomplete="name" placeholder="{{name_placeholder}}">
           </label>
           <div id="payment-element"></div>
+          <label id="terms-consent" class="consent-check" hidden><input id="terms" type="checkbox"> <span>{{terms_checkbox}}</span></label>
           <p id="error" class="error" role="alert" hidden></p>
-          <button id="pay" class="btn btn--lg btn--block" type="submit" disabled>Pay and subscribe</button>
-          <p class="small muted center">By subscribing you agree to the <a href="https://dronline.uk/wp-content/uploads/2026/12/Dr.Online_Plus_UK_Terms_Cyber_Days.pdf" target="_blank" rel="noopener">Dr.Online Plus Terms &amp; Conditions</a>.</p>
-          <p class="secure">🔒 Secure payment processed by Stripe.</p>
+          <button id="pay" class="btn btn--lg btn--block" type="submit" disabled>{{pay}}</button>
+          <p class="small muted center">{{terms_prefix}} <a href="{{terms_url}}" target="_blank" rel="noopener">{{terms_link}}</a>.</p>
+          <p class="secure">{{secure}}</p>
         </form>
       </div>
     </div>

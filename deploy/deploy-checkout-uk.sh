@@ -79,3 +79,11 @@ if [ "$status" != healthy ]; then
 fi
 
 log "OK: $before -> $after, $SERVICE healthy"
+
+# Irlanda e Portugal usam o mesmo código (outro .env): reconstruir os que existirem no compose.
+for extra in checkout-ie checkout-pt; do
+  if docker compose config --services | grep -qx "$extra"; then
+    docker compose up -d --build "$extra" || fail "docker compose up falhou para $extra"
+    log "OK: $extra reconstruído"
+  fi
+done

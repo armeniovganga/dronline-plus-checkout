@@ -196,3 +196,7 @@ details p{margin:.6rem 0 0}
   .consent__actions{flex-wrap:nowrap;gap:.35rem}
   .consent .btn{flex:1 1 0;padding:.45rem .3rem;font-size:.72rem;border-radius:8px;white-space:nowrap;min-height:34px}
 }
+/* Aceitação dos termos (Portugal) */
+.consent-check{display:flex;gap:.6rem;align-items:flex-start;font-size:.875rem;line-height:1.4;margin:1rem 0 .25rem;color:#0c1b33;cursor:pointer}
+.consent-check input{width:18px;height:18px;margin-top:.1rem;flex:0 0 auto;accent-color:#1a7fe8}
+.consent-check[hidden]{display:none}

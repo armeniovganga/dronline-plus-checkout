@@ -1,10 +1,11 @@
 (function () {
   var cfg = window.APP_CONFIG;
+  var T = cfg.t || {};
   var params = new URLSearchParams(location.search);
   var plan = Object.hasOwn(cfg.plans, params.get('plan')) ? cfg.plans[params.get('plan')] : null;
   var $ = function (s) { return document.querySelector(s); };
   var fmt = function (cents, cur) {
-    return new Intl.NumberFormat('en-GB', { style: 'currency', currency: cur.toUpperCase() }).format(cents / 100);
+    return new Intl.NumberFormat(cfg.locale || 'en-GB', { style: 'currency', currency: cur.toUpperCase() }).format(cents / 100);
   };
 
   // Links de volta aos planos mantêm UTMs, gclid e fbclid.
@@ -36,7 +37,7 @@
   toggle.addEventListener('click', function () {
     var open = $('#summary').classList.toggle('is-open');
     toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-    toggle.firstChild.textContent = open ? 'Hide ' : 'Details ';
+    toggle.firstChild.textContent = (open ? T.hide : T.details) + ' ';
     toggle.lastElementChild.textContent = open ? '▴' : '▾';
   });
 
@@ -45,8 +46,9 @@
 
   // Stripe: Express Checkout (Apple Pay / Google Pay / Link) + Payment Element (modo "deferred":
   // a subscrição só é criada ao submeter). Só cartão e Link, como no checkout de produção do Stripe UK.
-  var METHODS = ['card', 'link'];
-  var stripe = Stripe(cfg.stripePublishableKey, { locale: 'en-GB' });
+  var METHODS = cfg.paymentMethods || ['card', 'link'];
+  if (cfg.requireTermsCheckbox) $('#terms-consent').hidden = false;
+  var stripe = Stripe(cfg.stripePublishableKey, { locale: cfg.stripeLocale || 'en-GB' });
   var elements = stripe.elements({
     mode: 'subscription',
     amount: plan.amount,
@@ -78,7 +80,19 @@
     $('#express-divider').hidden = !any;
     $('#express-checkout-element').hidden = !any;
   });
-  expressCheckoutElement.on('click', function (event) { event.resolve({ emailRequired: true }); });
+  // Em Portugal é preciso aceitar os termos antes de pagar (como no Payment Link).
+  function termsAccepted() {
+    if (!cfg.requireTermsCheckbox || $('#terms').checked) return true;
+    showError(T.terms_required);
+    $('#terms').focus();
+    return false;
+  }
+
+  expressCheckoutElement.on('click', function (event) {
+    if (!termsAccepted()) return; // sem resolve(): a janela do Apple Pay / Google Pay não abre
+    showError('');
+    event.resolve({ emailRequired: true });
+  });
 
   var paymentElement = elements.create('payment', { layout: 'tabs' });
   paymentElement.mount('#payment-element');
@@ -92,7 +106,7 @@
   function showError(msg) { errorBox.textContent = msg; errorBox.hidden = !msg; }
   function setLoading(on) {
     $('#pay').disabled = on;
-    $('#pay').textContent = on ? 'Processing…' : 'Pay and subscribe';
+    $('#pay').textContent = on ? T.processing : T.pay;
   }
 
   // add_payment_info: uma só vez por visita, venha do formulário ou do Express Checkout.
@@ -108,10 +122,10 @@
     var res = await fetch('api/subscriptions', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ plan: plan.id, email: email, name: name, attribution: DRO.getAttribution() }),
+      body: JSON.stringify({ plan: plan.id, email: email, name: name, attribution: DRO.getAttribution(), terms: cfg.requireTermsCheckbox ? $('#terms').checked : undefined }),
     });
     var data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Something went wrong.');
+    if (!res.ok) throw new Error(data.error || T.error_generic);
     pending = { email: email, subscriptionId: data.subscriptionId, clientSecret: data.clientSecret };
     return pending;
   }
@@ -128,7 +142,7 @@
     var name = (billing.name || '').trim();
     trackPaymentInfo();
     try {
-      if (!email) throw new Error('We need an email address to set up your subscription.');
+      if (!email) throw new Error(T.error_email);
       var submit = await elements.submit();
       if (submit.error) throw new Error(submit.error.message);
       var sub = await ensureSubscription(email, name);
@@ -140,7 +154,7 @@
       // Só chega aqui se houver erro; em caso de sucesso o Stripe redireciona para /success.
       if (result.error) throw new Error(result.error.message);
     } catch (err) {
-      showError(err && err.message ? err.message : 'We couldn\'t complete the payment. Please try again.');
+      showError(err && err.message ? err.message : T.error_payment);
       if (event.paymentFailed) event.paymentFailed({ reason: 'fail' });
     }
   });
@@ -152,6 +166,7 @@
     var email = $('#email').value.trim();
     var name = $('#name').value.trim();
     if (!form.reportValidity()) return;
+    if (!termsAccepted()) return;
     setLoading(true);
     trackPaymentInfo();
 
@@ -171,7 +186,7 @@
       // Só chega aqui se houver erro; em caso de sucesso o Stripe redireciona para /success.
       if (result.error) showError(result.error.message);
     } catch (err) {
-      showError(err && err.message ? err.message : 'We couldn\'t complete the payment. Check your connection and try again.');
+      showError(err && err.message ? err.message : T.error_connection);
     }
     setLoading(false);
   });

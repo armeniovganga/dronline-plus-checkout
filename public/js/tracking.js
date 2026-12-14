@@ -86,27 +86,28 @@
     var el = document.createElement('div');
     el.className = 'consent';
     el.setAttribute('role', 'dialog');
-    el.setAttribute('aria-label', 'Cookie preferences');
+    var T = (cfg && cfg.t) || {};
+    var esc = function (s) { return String(s || '').replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+    el.setAttribute('aria-label', T.cookie_label || 'Cookie preferences');
     el.innerHTML =
-      '<p><strong>Cookies</strong> <span class="consent__more">We use necessary cookies to process your payment and, if you agree, ' +
-      'statistics and marketing cookies to measure our campaigns. We never share health information.</span>' +
-      '<span class="consent__short"> We use cookies to process your payment and, if you agree, to measure our campaigns.</span></p>' +
+      '<p><strong>' + esc(T.cookie_title || 'Cookies') + '</strong> <span class="consent__more">' + esc(T.cookie_long) + '</span>' +
+      '<span class="consent__short"> ' + esc(T.cookie_short) + '</span></p>' +
       '<div class="consent__prefs" hidden>' +
-      '<label><input type="checkbox" checked disabled> Necessary</label>' +
-      '<label><input type="checkbox" data-c="statistics"> Statistics</label>' +
-      '<label><input type="checkbox" data-c="marketing"> Marketing</label>' +
+      '<label><input type="checkbox" checked disabled> ' + esc(T.cookie_necessary) + '</label>' +
+      '<label><input type="checkbox" data-c="statistics"> ' + esc(T.cookie_statistics) + '</label>' +
+      '<label><input type="checkbox" data-c="marketing"> ' + esc(T.cookie_marketing) + '</label>' +
       '</div>' +
       '<div class="consent__actions">' +
-      '<button type="button" class="btn btn--ghost" data-a="prefs">Preferences</button>' +
-      '<button type="button" class="btn btn--ghost" data-a="deny">Necessary only</button>' +
-      '<button type="button" class="btn" data-a="accept">Accept all</button>' +
+      '<button type="button" class="btn btn--ghost" data-a="prefs">' + esc(T.cookie_prefs) + '</button>' +
+      '<button type="button" class="btn btn--ghost" data-a="deny">' + esc(T.cookie_deny) + '</button>' +
+      '<button type="button" class="btn" data-a="accept">' + esc(T.cookie_accept) + '</button>' +
       '</div>';
     el.addEventListener('click', function (e) {
       var a = e.target.getAttribute('data-a');
       if (!a) return;
       var prefs = el.querySelector('.consent__prefs');
       if (a === 'prefs') {
-        if (prefs.hidden) { prefs.hidden = false; e.target.textContent = 'Save choices'; return; }
+        if (prefs.hidden) { prefs.hidden = false; e.target.textContent = T.cookie_save || 'Save choices'; return; }
         saveConsent(el.querySelector('[data-c=statistics]').checked, el.querySelector('[data-c=marketing]').checked);
       } else {
         saveConsent(a === 'accept', a === 'accept');

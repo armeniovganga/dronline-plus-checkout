@@ -31,7 +31,7 @@
 
   function onPaid(d) {
     $('#paid-plan').textContent = d.plan.name;
-    $('#paid-value').textContent = new Intl.NumberFormat('en-GB', { style: 'currency', currency: d.currency }).format(d.value);
+    $('#paid-value').textContent = new Intl.NumberFormat((window.APP_CONFIG && window.APP_CONFIG.locale) || 'en-GB', { style: 'currency', currency: d.currency }).format(d.value);
     show('#state-paid');
 
     if (alreadyTracked(d.transaction_id)) return;
