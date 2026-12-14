@@ -1,0 +1,88 @@
+name: Deploy checkout UK
+
+# Faz deploy do checkout UK no VPS sempre que há um commit novo no main
+# (ou à mão, em Actions → "Deploy checkout UK" → Run workflow), e só quando
+# a variável de repositório DEPLOY_UK_ENABLED é true.
+# A chave SSH só consegue correr o script forçado em authorized_keys
+# (/home/armenio-plus/bin/deploy-checkout-uk.sh). Ver deploy/README.md.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-checkout-uk
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # Só no main, e só depois de ativado: DEPLOY_UK_ENABLED=true.
+    if: ${{ github.ref == 'refs/heads/main' && vars.DEPLOY_UK_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production-uk
+    env:
+      DEPLOY_HOST: 88.198.116.118
+      DEPLOY_USER: armenio-plus
+      HEALTH_URL: https://plus.dronline.uk/healthz
+    steps:
+      - name: Check secrets
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          if [ -z "$DEPLOY_SSH_KEY" ] || [ -z "$DEPLOY_KNOWN_HOSTS" ]; then
+            echo "::error::Faltam os secrets DEPLOY_SSH_KEY e/ou DEPLOY_KNOWN_HOSTS."
+            exit 1
+          fi
+
+      - name: Set up SSH key
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -d -m 700 "$HOME/.ssh"
+          umask 077
+          printf '%s\n' "$DEPLOY_SSH_KEY" | tr -d '\r' > "$HOME/.ssh/deploy_key"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" | tr -d '\r' > "$HOME/.ssh/known_hosts"
+          chmod 600 "$HOME/.ssh/deploy_key" "$HOME/.ssh/known_hosts"
+
+      - name: Deploy (forced command on the server)
+        run: |
+          # Só a chave ed25519 gravada em DEPLOY_KNOWN_HOSTS, com verificação estrita.
+          ssh -i "$HOME/.ssh/deploy_key" \
+              -o IdentitiesOnly=yes \
+              -o StrictHostKeyChecking=yes \
+              -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
+              -o GlobalKnownHostsFile=/dev/null \
+              -o HostKeyAlgorithms=ssh-ed25519 \
+              -o UpdateHostKeys=no \
+              -o BatchMode=yes \
+              -o ConnectTimeout=20 \
+              -o ServerAliveInterval=15 \
+              -o ServerAliveCountMax=8 \
+              "$DEPLOY_USER@$DEPLOY_HOST"
+          # O ssh devolve o código de saída do script: se o deploy falhar, o job falha.
+
+      - name: Remove SSH key
+        if: always()
+        run: rm -f "$HOME/.ssh/deploy_key" "$HOME/.ssh/known_hosts"
+
+      - name: Public health check
+        run: |
+          for i in $(seq 1 10); do
+            body=$(curl -fsS --max-time 10 "$HEALTH_URL" || true)
+            if [[ "$body" == *'"ok":true'* || "$body" == *'"ok": true'* ]]; then
+              printf '%s\n' "$body"
+              echo "OK: $HEALTH_URL"
+              exit 0
+            fi
+            echo "Tentativa $i falhou, nova tentativa em 6s..."
+            sleep 6
+          done
+          echo "::error::$HEALTH_URL não respondeu com ok:true."
+          exit 1
