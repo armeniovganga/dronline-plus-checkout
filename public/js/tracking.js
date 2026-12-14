@@ -141,13 +141,20 @@
     var params = new URLSearchParams(location.search);
     var out = {};
     URL_KEYS.forEach(function (k) { var v = params.get(k); if (v) out[k] = v; });
-    // Identificadores de browser: só existem se o utilizador aceitou os cookies.
-    var ga = getCookie('_ga');
-    if (ga) out.ga_client_id = ga.split('.').slice(-2).join('.');
-    var fbp = getCookie('_fbp'); if (fbp) out.fbp = fbp;
-    var fbc = getCookie('_fbc');
-    if (fbc) out.fbc = fbc;
-    else if (out.fbclid) out.fbc = 'fb.1.' + Date.now() + '.' + out.fbclid;
+    // Identificadores de browser: só vão para o Stripe com o consentimento correspondente
+    // (lido no momento do pagamento): _ga com estatística, _fbp/_fbc com marketing.
+    // Os UTM e IDs de clique vêm do link, não de cookies, e vão sempre.
+    var c = readConsent();
+    if (c.statistics) {
+      var ga = getCookie('_ga');
+      if (ga) out.ga_client_id = ga.split('.').slice(-2).join('.');
+    }
+    if (c.marketing) {
+      var fbp = getCookie('_fbp'); if (fbp) out.fbp = fbp;
+      var fbc = getCookie('_fbc');
+      if (fbc) out.fbc = fbc;
+      else if (out.fbclid) out.fbc = 'fb.1.' + Date.now() + '.' + out.fbclid;
+    }
     if (document.referrer) out.referrer = document.referrer.split('?')[0];
     out.landing_page = location.origin + location.pathname;
     return out;
