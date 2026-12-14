@@ -6,6 +6,8 @@ services:
     container_name: dronline-plus-checkout-uk
     env_file: ./checkout-uk/.env
     environment:
+      # Omissão no código já é uk; fica explícito para este contentor.
+      COUNTRY: uk
       HOST: 0.0.0.0
       PORT: 3000
     volumes:

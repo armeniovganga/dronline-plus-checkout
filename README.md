@@ -71,7 +71,8 @@ sequenceDiagram
 
 ```
 server.js                 API, páginas e webhook do Stripe
-plans.js                  Planos (preço, moeda, intervalo) — £149/ano e £14.99/mês
+plans.js                  Reexporta o catálogo UK (compatibilidade)
+countries.js              País (COUNTRY=uk|pt|ie): moeda, língua, planos, textos, rodapé
 public/
   checkout.html           Checkout (Express Checkout + Payment Element); mobile-first
   success.html            Confirmação; dispara complete_payment
@@ -181,34 +182,25 @@ script. Ele troca os Payment Links pelo checkout e acrescenta os UTMs, gclid e f
 | `HOST` | vazio (no preview: `127.0.0.1`) | Interface onde a app escuta. Atrás de um proxy no mesmo servidor, usar `127.0.0.1`. |
 | `BASE_PATH` | vazio (no preview: `/dronline-plus`) | Pasta onde a app corre. Todos os links da app são relativos, por isso funciona na raiz ou numa pasta. |
 | `PUBLIC_BASE_URL`, `PORT` | `http://localhost:3000`, `3000` | |
+| `COUNTRY` | `uk` (omissão), `pt`, `ie` | Escolhe moeda, língua, textos, URLs e de onde vêm os preços. Um contentor por país. |
+| `GA4_ID` | `G-XXXX` | Vazio = não há tag directa. Com `GTM_ID`, o GA4 fica no contentor (não se injecta um segundo gtag). |
+| `TERMS_URL`, `HOME_URL`, `LEGAL_NAME`, `LEGAL_DETAIL`, `LOGO_PATH`, `SHOW_LEGAL_FOOTER` | | Opcionais. No UK, vazios = a página pública fica igual à de hoje (sem rodapé). |
 
-## Próximo passo: os 3 países (GB, IE, PT)
+## Três países
 
-O protótipo está feito para o Reino Unido, mas o mesmo problema existe nos três mercados. A ideia é **uma só app**
-que serve os três, com uma configuração por país:
+A mesma app serve o Reino Unido, Portugal e a Irlanda. Cada país corre num contentor com o seu `.env` e a sua conta Stripe (UK em GBP, PT e IE em EUR, test mode). O país vem de `COUNTRY`. Sem a variável, o processo é o UK.
 
 | | Reino Unido | Irlanda | Portugal |
 |---|---|---|---|
-| Página de origem | dronline.uk/dronlineplus | (site IE) | doutoronline.pt (Dr.Online Plus) |
-| Subdomínio do checkout | `plus.dronline.uk` | `checkout.<domínio IE>` | `checkout.doutoronline.pt` |
-| Língua | en-GB | en-IE | pt-PT |
+| `COUNTRY` | `uk` | `ie` | `pt` |
+| Língua | en-GB | en-IE (inglês; euros) | pt-PT |
 | Moeda | GBP | EUR | EUR |
-| Preços | £149 / £14.99 | a definir | a definir |
-| Conta / preços Stripe | a confirmar se é a mesma conta | a confirmar | a confirmar |
-| GTM, GA4, Ads, Meta | container e contas do UK | do IE | do PT |
-| `COOKIE_DOMAIN` | `dronline.uk` | domínio IE | `doutoronline.pt` |
+| Preços | £149 / £14.99 no catálogo UK | Price IDs no `.env` | Price IDs no `.env` |
+| Planos | `https://dronline.uk/dronlineplus/` | `https://dronline.ie/dronlineplus/` | `https://dronline.pt/dronlineplus/` |
+| Checkout | `plus.dronline.uk` | `plus.dronline.ie` | `plus.dronline.pt` |
+| GTM / GA4 | `GTM_ID` / `GA4_ID` | vazios até haver ids | vazios até haver ids |
 
-O que muda no código:
-
-1. `plans.js` passa a `markets.js`, com um bloco por país: planos, moeda, língua, URL da página de planos,
-   `GTM_ID` e domínio dos cookies.
-2. O país é escolhido pelo **domínio** do pedido (cada subdomínio aponta para a mesma app) ou por `?market=` em local.
-3. Os textos das páginas saem para um ficheiro de traduções por língua (en-GB, en-IE, pt-PT).
-4. O `metadata` da subscrição no Stripe passa a levar `market`, para relatórios e reconciliação por país.
-5. Os eventos do dataLayer ficam iguais em todos os países (mesmos nomes e campos), com a moeda de cada mercado
-   e um campo `market`. Assim, a configuração do GTM é a mesma em todo o lado.
-
-O que é preciso decidir por país antes de avançar: preços, conta do Stripe, container GTM e o subdomínio.
+Os montantes de PT e IE não estão no código. As rotas (`/`, `/plus`, `/checkout`, `/success`, `/sucesso`, `?plan=anual|mensal`) são as mesmas nos três. O deploy está em `deploy/vps/README.md`. `npm run smoke` arranca os três países com chaves falsas e verifica rotas, moeda e língua.
 
 ## Preview: preview.gangasdigital.pt/dronline-plus
 

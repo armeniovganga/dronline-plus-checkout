@@ -105,6 +105,8 @@ details p{margin:.6rem 0 0}
 /* Footer */
 .site-footer{background:var(--navy);color:oklch(0.75 0.02 255);text-align:center;padding:2.5rem 0;border-top:1px solid var(--navy-line)}
 .site-footer a{color:#fff}
+.site-footer--legal{padding:1.1rem 0 1.4rem;font-size:.8rem;line-height:1.45}
+.site-footer--legal p{margin:.15rem 0}
 
 /* Checkout */
 .page{background:var(--bg-muted);min-height:calc(100vh - 68px);padding:2.5rem 0 4rem}

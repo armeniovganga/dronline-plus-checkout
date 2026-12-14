@@ -83,6 +83,7 @@
   }
 
   function showBanner() {
+    if (cfg.copy && cfg.copy.consent) return showLocalizedBanner(cfg.copy.consent);
     var el = document.createElement('div');
     el.className = 'consent';
     el.setAttribute('role', 'dialog');
@@ -116,6 +117,40 @@
     document.body.appendChild(el);
   }
 
+  // Mesma lógica do banner inglês. Só corre em pt (cfg.copy.consent). O UK não entra aqui.
+  function showLocalizedBanner(c) {
+    var el = document.createElement('div');
+    el.className = 'consent';
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-label', c.aria);
+    el.innerHTML =
+      '<p><strong>' + c.title + '</strong> <span class="consent__more">' + c.more + '</span>' +
+      '<span class="consent__short"> ' + c.short + '</span></p>' +
+      '<div class="consent__prefs" hidden>' +
+      '<label><input type="checkbox" checked disabled> ' + c.necessary + '</label>' +
+      '<label><input type="checkbox" data-c="statistics"> ' + c.statistics + '</label>' +
+      '<label><input type="checkbox" data-c="marketing"> ' + c.marketing + '</label>' +
+      '</div>' +
+      '<div class="consent__actions">' +
+      '<button type="button" class="btn btn--ghost" data-a="prefs">' + c.prefs + '</button>' +
+      '<button type="button" class="btn btn--ghost" data-a="deny">' + c.deny + '</button>' +
+      '<button type="button" class="btn" data-a="accept">' + c.accept + '</button>' +
+      '</div>';
+    el.addEventListener('click', function (e) {
+      var a = e.target.getAttribute('data-a');
+      if (!a) return;
+      var prefs = el.querySelector('.consent__prefs');
+      if (a === 'prefs') {
+        if (prefs.hidden) { prefs.hidden = false; e.target.textContent = c.save; return; }
+        saveConsent(el.querySelector('[data-c=statistics]').checked, el.querySelector('[data-c=marketing]').checked);
+      } else {
+        saveConsent(a === 'accept', a === 'accept');
+      }
+      el.remove();
+    });
+    document.body.appendChild(el);
+  }
+
   var consent = readConsent();
   if (consent.decided) applyConsent(consent);
   else document.addEventListener('DOMContentLoaded', showBanner);
@@ -128,6 +163,14 @@
       j.async = true; j.src = 'https://www.googletagmanager.com/gtm.js?id=' + i;
       f.parentNode.insertBefore(j, f);
     })(window, document, 'script', 'dataLayer', cfg.gtmId);
+  } else if (cfg.ga4Id) {
+    // Sem GTM, um GA4_ID carrega o gtag directo. Com GTM, o GA4 fica no contentor (não se duplica).
+    var ga = document.createElement('script');
+    ga.async = true;
+    ga.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(cfg.ga4Id);
+    document.head.appendChild(ga);
+    gtag('js', new Date());
+    gtag('config', cfg.ga4Id);
   }
 
   // --- atribuição --------------------------------------------------------------
