@@ -1,0 +1,16 @@
+# Serviço a acrescentar ao docker-compose.yml de /home/hermes/dronline-plus (mesma rede do Caddy / do web).
+# O código fica em /home/hermes/dronline-plus/checkout-pt (clone deste repo) e o .env ao lado, com permissões 600.
+# Copiar .env.pt.example para checkout-pt/.env e preencher as chaves de TESTE da conta Stripe PT (EUR).
+services:
+  checkout-pt:
+    build: ./checkout-pt
+    container_name: dronline-plus-checkout-pt
+    env_file: ./checkout-pt/.env
+    environment:
+      COUNTRY: pt
+      HOST: 0.0.0.0
+      PORT: 3000
+    volumes:
+      - ./checkout-pt/data:/app/data
+    restart: unless-stopped
+    # Sem "ports": só o Caddy lhe chega pela rede interna do compose.

@@ -4,8 +4,9 @@
   var plan = Object.hasOwn(cfg.plans, params.get('plan')) ? cfg.plans[params.get('plan')] : null;
   var $ = function (s) { return document.querySelector(s); };
   var fmt = function (cents, cur) {
-    return new Intl.NumberFormat('en-GB', { style: 'currency', currency: cur.toUpperCase() }).format(cents / 100);
+    return new Intl.NumberFormat(cfg.locale || 'en-GB', { style: 'currency', currency: cur.toUpperCase() }).format(cents / 100);
   };
+  function t(key, fallback) { return (cfg.copy && cfg.copy[key]) || fallback; }
 
   // Links de volta aos planos mantêm UTMs, gclid e fbclid.
   function plansLink(hash) {
@@ -23,11 +24,18 @@
   }
 
   // Resumo do plano
+  var priceKnown = typeof plan.amount === 'number';
   $('#plan-name').textContent = plan.name;
   $('#plan-desc').textContent = plan.description;
-  $('#plan-price').textContent = fmt(plan.amount, plan.currency);
-  $('#plan-interval').textContent = '/' + plan.intervalLabel;
-  $('#plan-total').textContent = fmt(plan.amount, plan.currency);
+  if (priceKnown) {
+    $('#plan-price').textContent = fmt(plan.amount, plan.currency);
+    $('#plan-interval').textContent = '/' + plan.intervalLabel;
+    $('#plan-total').textContent = fmt(plan.amount, plan.currency);
+  } else {
+    $('#plan-price').textContent = t('priceUnavailable', 'Price unavailable');
+    $('#plan-interval').textContent = '';
+    $('#plan-total').textContent = t('priceUnavailable', 'Price unavailable');
+  }
   $('#change-plan').href = plansLink();
   if (cfg.testMode) $('#test-badge').hidden = false;
 
@@ -36,9 +44,12 @@
   toggle.addEventListener('click', function () {
     var open = $('#summary').classList.toggle('is-open');
     toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-    toggle.firstChild.textContent = open ? 'Hide ' : 'Details ';
+    toggle.firstChild.textContent = open ? t('hide', 'Hide') + ' ' : t('details', 'Details') + ' ';
     toggle.lastElementChild.textContent = open ? '▴' : '▾';
   });
+
+  // Sem montante (Price ID em falta no Stripe) não há o que cobrar. O UK traz sempre o montante do catálogo.
+  if (!priceKnown) { $('#pay').disabled = true; return; }
 
   var ecommerce = { currency: plan.currency.toUpperCase(), value: plan.amount / 100, items: [DRO.planItem(plan)] };
   DRO.pushEcommerce('begin_checkout', ecommerce, { plan_id: plan.id });
@@ -46,7 +57,7 @@
   // Stripe: Express Checkout (Apple Pay / Google Pay / Link) + Payment Element (modo "deferred":
   // a subscrição só é criada ao submeter). Só cartão e Link, como no checkout de produção do Stripe UK.
   var METHODS = ['card', 'link'];
-  var stripe = Stripe(cfg.stripePublishableKey, { locale: 'en-GB' });
+  var stripe = Stripe(cfg.stripePublishableKey, { locale: cfg.stripeLocale || 'en-GB' });
   var elements = stripe.elements({
     mode: 'subscription',
     amount: plan.amount,
@@ -92,7 +103,7 @@
   function showError(msg) { errorBox.textContent = msg; errorBox.hidden = !msg; }
   function setLoading(on) {
     $('#pay').disabled = on;
-    $('#pay').textContent = on ? 'Processing…' : 'Pay and subscribe';
+    $('#pay').textContent = on ? t('processing', 'Processing…') : t('pay', 'Pay and subscribe');
   }
 
   // add_payment_info: uma só vez por visita, venha do formulário ou do Express Checkout.
@@ -111,7 +122,7 @@
       body: JSON.stringify({ plan: plan.id, email: email, name: name, attribution: DRO.getAttribution() }),
     });
     var data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Something went wrong.');
+    if (!res.ok) throw new Error(data.error || t('genericError', 'Something went wrong.'));
     pending = { email: email, subscriptionId: data.subscriptionId, clientSecret: data.clientSecret };
     return pending;
   }
@@ -128,7 +139,7 @@
     var name = (billing.name || '').trim();
     trackPaymentInfo();
     try {
-      if (!email) throw new Error('We need an email address to set up your subscription.');
+      if (!email) throw new Error(t('emailRequired', 'We need an email address to set up your subscription.'));
       var submit = await elements.submit();
       if (submit.error) throw new Error(submit.error.message);
       var sub = await ensureSubscription(email, name);
@@ -140,7 +151,7 @@
       // Só chega aqui se houver erro; em caso de sucesso o Stripe redireciona para /success.
       if (result.error) throw new Error(result.error.message);
     } catch (err) {
-      showError(err && err.message ? err.message : 'We couldn\'t complete the payment. Please try again.');
+      showError(err && err.message ? err.message : t('payFailed', 'We couldn\'t complete the payment. Please try again.'));
       if (event.paymentFailed) event.paymentFailed({ reason: 'fail' });
     }
   });
@@ -171,7 +182,7 @@
       // Só chega aqui se houver erro; em caso de sucesso o Stripe redireciona para /success.
       if (result.error) showError(result.error.message);
     } catch (err) {
-      showError(err && err.message ? err.message : 'We couldn\'t complete the payment. Check your connection and try again.');
+      showError(err && err.message ? err.message : t('payFailedNetwork', 'We couldn\'t complete the payment. Check your connection and try again.'));
     }
     setLoading(false);
   });

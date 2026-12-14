@@ -6,7 +6,8 @@
   "description": "Checkout próprio Dr.Online Plus com Stripe embebido e tracking (GTM/GA4/Ads/Meta)",
   "scripts": {
     "start": "node server.js",
-    "dev": "node --watch --env-file-if-exists=.env server.js"
+    "dev": "node --watch --env-file-if-exists=.env server.js",
+    "smoke": "node scripts/smoke-countries.js"
   },
   "engines": { "node": ">=22" },
   "dependencies": {

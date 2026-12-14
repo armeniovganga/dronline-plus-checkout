@@ -12,7 +12,9 @@
     if (sessionStorage.getItem(KEY) !== '1') return;
   } catch (e) { if (p !== '1') return; }
 
-  var LABEL = {
+  var cfg = window.APP_CONFIG || {};
+  var demoCopy = cfg.copy && cfg.copy.demo;
+  var LABEL = demoCopy ? demoCopy.labels : {
     view_item_list: 'Saw the plans',
     select_item: 'Chose a plan',
     begin_checkout: 'Started checkout',
@@ -46,7 +48,8 @@
 
   var box = document.createElement('aside');
   box.className = 'demo';
-  box.innerHTML = '<h4>Tracking events (dataLayer) <span>live <button type="button" aria-label="Minimise">–</button></span></h4><ol></ol>';
+  box.innerHTML = '<h4>' + (demoCopy ? demoCopy.title : 'Tracking events (dataLayer)') +
+    ' <span>live <button type="button" aria-label="' + (demoCopy ? demoCopy.minimise : 'Minimise') + '">–</button></span></h4><ol></ol>';
   box.querySelector('button').addEventListener('click', function () {
     box.classList.toggle('min');
     this.textContent = box.classList.contains('min') ? '+' : '–';
@@ -66,7 +69,8 @@
     return bits.join(' · ');
   }
 
-  var PAGE = { '/checkout': 'Checkout', '/success': 'Confirmation' }[location.pathname.replace(/^.*\//, '/')] || location.pathname;
+  var pageNames = demoCopy ? demoCopy.pages : { '/checkout': 'Checkout', '/success': 'Confirmation' };
+  var PAGE = pageNames[location.pathname.replace(/^.*\//, '/')] || location.pathname;
   var log = loadLog();
 
   function header(text) {
@@ -80,7 +84,7 @@
     if (!fromLog) { log.push({ event: e.event, ecommerce: e.ecommerce, plan_id: e.plan_id, event_id: e.event_id, consent_statistics: e.consent_statistics, consent_marketing: e.consent_marketing, t: Date.now(), page: PAGE }); saveLog(log); }
     var li = document.createElement('li');
     if (e.event === 'complete_payment') li.className = 'hot';
-    var t = new Date(fromLog ? e.t : Date.now()).toLocaleTimeString('en-GB');
+    var t = new Date(fromLog ? e.t : Date.now()).toLocaleTimeString(cfg.locale || 'en-GB');
     li.innerHTML = '<b>' + (LABEL[e.event] || e.event) + '</b><code>' + e.event + '</code> <span class="kv">' + t + '</span>' +
       (summary(e) ? '<div class="kv"></div>' : '');
     if (summary(e)) li.querySelector('div').textContent = summary(e);
@@ -96,7 +100,7 @@
       if (e.page !== last) { header(e.page); last = e.page; }
       render(e, true);
     });
-    header(PAGE + ' (now)');
+    header(PAGE + ' (' + (demoCopy ? demoCopy.now : 'now') + ')');
     var dl = window.dataLayer = window.dataLayer || [];
     dl.forEach(function (e) { render(e); });
     var push = dl.push;

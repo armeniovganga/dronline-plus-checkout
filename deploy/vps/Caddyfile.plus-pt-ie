@@ -1,0 +1,24 @@
+# Blocos para o Caddy. O contentor do Caddy tem de estar na mesma rede Docker
+# que dronline-plus-checkout-pt e dronline-plus-checkout-ie.
+#
+# Hoje plus.dronline.pt, www.plus.dronline.pt, plus.dronline.ie e www.plus.dronline.ie
+# são um placeholder servido pelo nginx do serviço "web". Esses server_name têm de
+# sair do nginx antes de o Caddy os publicar; se os dois escutarem 80/443, fica o placeholder.
+
+plus.dronline.pt, www.plus.dronline.pt {
+	encode gzip
+	header {
+		X-Robots-Tag "noindex, nofollow"
+		-Server
+	}
+	reverse_proxy dronline-plus-checkout-pt:3000
+}
+
+plus.dronline.ie, www.plus.dronline.ie {
+	encode gzip
+	header {
+		X-Robots-Tag "noindex, nofollow"
+		-Server
+	}
+	reverse_proxy dronline-plus-checkout-ie:3000
+}
