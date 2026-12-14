@@ -1,57 +1,42 @@
 # Deploy automático do checkout UK (GitHub Actions)
 
-Com a variável de repositório `DEPLOY_UK_ENABLED` a `true`, cada commit no `main` faz deploy no VPS: o GitHub entra por SSH como `armenio-plus` com uma chave que só pode correr `deploy-checkout-uk.sh` (`git pull --ff-only`, rebuild do `checkout-uk` e espera pelo healthy). Também dá para correr à mão em **Actions → Deploy checkout UK → Run workflow** (branch `main`).
+Com a variável de repositório `DEPLOY_UK_ENABLED` a `true`, cada commit no `main` faz deploy no VPS: o GitHub entra por SSH como `armenio-plus` com uma chave que só pode correr `deploy-checkout-uk.sh` (`git pull --ff-only` do `main`, rebuild do `checkout-uk` e espera pelo healthy). Também dá para correr à mão em **Actions → Deploy checkout UK → Run workflow** (branch `main`).
 
-> **Ativar só com o OK do José Lima.** É um novo caminho de acesso ao servidor.
+O clone em `/home/hermes/dronline-plus/checkout-uk` é do `hermes` e o `origin` fica em HTTPS. O script não muda essa configuração: o pull usa a deploy key só de leitura.
 
-O repositório é **privado**, por isso o `git pull` no servidor precisa de credenciais de leitura próprias. O passo 1 confirma se o `armenio-plus` já consegue fazer pull.
+## Já está feito
 
-## 1. No servidor (como armenio-plus)
+- O `armenio-plus` já tem `safe.directory` para `/home/hermes/dronline-plus/checkout-uk`.
+- A deploy key só de leitura já está em `~/.ssh/github_checkout_ro` e lê o repositório.
 
-~~~bash
-# O armenio-plus consegue fazer pull no clone? (deve dizer "Already up to date" ou atualizar)
-cd /home/hermes/dronline-plus/checkout-uk && git remote -v && git pull --ff-only
-~~~
-
-- Se aparecer `dubious ownership`: `git config --global --add safe.directory /home/hermes/dronline-plus/checkout-uk`
-- Se aparecer `Permission denied` a escrever em `.git`: o clone tem de ser gravável pelo `armenio-plus` (pedir ao hermes/root que dê permissão de grupo).
-- Se pedir utilizador/palavra-passe ou der `Repository not found`: criar uma deploy key **só de leitura**. A chave pública que o comando imprime vai para GitHub → repo → Settings → Deploy keys (sem "Allow write access"). O alias `github-checkout` evita mexer num bloco `Host github.com` que já exista. Confirma a impressão digital do GitHub em <https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/githubs-ssh-key-fingerprints> antes de voltares a fazer pull.
+Para confirmar o pull, sem mexer no `origin`:
 
 ~~~bash
-(
-  set -euo pipefail
-  mkdir -p "$HOME/.ssh"
-  chmod 700 "$HOME/.ssh"
-  ssh-keygen -t ed25519 -f "$HOME/.ssh/github_checkout_ro" -N "" -C "vps-read-checkout"
-  chmod 600 "$HOME/.ssh/github_checkout_ro"
-  cat >> "$HOME/.ssh/config" <<'EOF'
-Host github-checkout
-  HostName github.com
-  User git
-  IdentityFile ~/.ssh/github_checkout_ro
-  IdentitiesOnly yes
-EOF
-  chmod 600 "$HOME/.ssh/config"
-  ssh-keyscan -t ed25519 github.com | tee -a "$HOME/.ssh/known_hosts" | ssh-keygen -lf -
-  git -C /home/hermes/dronline-plus/checkout-uk remote set-url origin git@github-checkout:armeniovganga/dronline-plus-checkout.git
-)
-echo "Chave pública para Deploy keys (sem Allow write access):"
-cat ~/.ssh/github_checkout_ro.pub
+cd /home/hermes/dronline-plus/checkout-uk
+GIT_SSH_COMMAND="ssh -i ~/.ssh/github_checkout_ro -o IdentitiesOnly=yes" \
+  git pull --ff-only git@github.com:armeniovganga/dronline-plus-checkout.git main
 ~~~
+
+## 1. Instalar o script
+
+No servidor, como `armenio-plus`, depois deste PR estar no `main`:
+
+~~~bash
+mkdir -p ~/bin
+install -m 755 /home/hermes/dronline-plus/checkout-uk/deploy/deploy-checkout-uk.sh ~/bin/deploy-checkout-uk.sh
+~/bin/deploy-checkout-uk.sh   # teste à mão: deve acabar em "OK: ... healthy"
+~~~
+
+O SSH executa esta cópia em `~/bin`, não o ficheiro do clone. Quando o script mudar no `main`, volta a correr o `install`.
 
 - Se `docker compose` disser `permission denied` no socket: o `armenio-plus` tem de estar no grupo `docker` (quem o acrescenta é o hermes/root) e de entrar outra vez na sessão.
 - Se falhar a ler o compose ou `checkout-uk/.env`: este utilizador tem de conseguir atravessar `/home/hermes/dronline-plus` e ler os dois. O `docker compose` abre o `env_file` com as permissões do `armenio-plus`; um `.env` em modo 600 de outro dono faz o deploy falhar.
 
+## 2. Chave do GitHub Actions e command forçado
+
+Chave gerada no servidor. A privada sai só para o secret do GitHub; no servidor fica a pública, limitada ao script.
+
 ~~~bash
-# Instalar o script (a partir do clone, depois deste PR estar no main)
-mkdir -p ~/bin
-install -m 755 /home/hermes/dronline-plus/checkout-uk/deploy/deploy-checkout-uk.sh ~/bin/deploy-checkout-uk.sh
-~/bin/deploy-checkout-uk.sh   # teste à mão: deve acabar em "OK: ... healthy"
-
-# O SSH executa esta cópia em ~/bin, não o ficheiro do clone.
-# Quando o script mudar no main, volta a correr o install acima.
-
-# Chave do GitHub Actions (gerada por ti, não sai do servidor exceto para o secret)
 (
   set -euo pipefail
   ssh-keygen -t ed25519 -f "$HOME/gh_deploy_checkout_uk" -N "" -C "github-actions-deploy-checkout-uk"
@@ -66,7 +51,7 @@ install -m 755 /home/hermes/dronline-plus/checkout-uk/deploy/deploy-checkout-uk.
 )
 ~~~
 
-## 2. Secrets e variável no GitHub
+## 3. Secrets e variável no GitHub
 
 No teu Mac (ou noutra máquina de confiança), com o `gh` autenticado. A chave privada passa por um ficheiro temporário com modo 600 e é apagada a seguir; um `ssh` falhado não grava um secret vazio.
 
@@ -100,7 +85,6 @@ ssh-keygen -lf "$HOME/known_hosts_uk"
 ~~~
 
 ~~~bash
-# Ativar (só com o OK do José Lima)
 gh variable set DEPLOY_UK_ENABLED -b true -R armeniovganga/dronline-plus-checkout
 ~~~
 
@@ -108,7 +92,7 @@ Depois apagar a chave privada do servidor: `rm ~/gh_deploy_checkout_uk` (fica s�
 
 Sem `gh`: GitHub → repo → Settings → Secrets and variables → Actions (secrets `DEPLOY_SSH_KEY` e `DEPLOY_KNOWN_HOSTS`; variável `DEPLOY_UK_ENABLED` = `true`). O workflow usa o environment `production-uk` (o GitHub cria-o na primeira execução, se ainda não existir). Cria-o antes se quiseres pôr lá os secrets: em Settings → Environments → `production-uk`, limita **Deployment branches** a `main`. Assim um workflow doutro branch não consegue usar a chave. Secrets só ao nível do repositório também funcionam, mas qualquer branch com permissão de escrita consegue usá-los.
 
-## 3. Testar
+## 4. Testar
 
 Actions → **Deploy checkout UK** → **Run workflow** (branch `main`). O job deve mostrar o commit antes e depois, `healthy` e o `/healthz` público a responder `{"ok":true,...}`.
 

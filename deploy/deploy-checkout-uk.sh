@@ -2,7 +2,8 @@
 # Deploy do checkout UK (Dr.Online Plus) no VPS.
 # Instalar em /home/armenio-plus/bin/deploy-checkout-uk.sh (chmod 755) e usar como
 # command="..." forçado em ~/.ssh/authorized_keys. Ignora SSH_ORIGINAL_COMMAND:
-# faz sempre e só isto: git pull --ff-only + rebuild do serviço checkout-uk.
+# faz sempre e só isto: git pull --ff-only do main (deploy key só de leitura,
+# sem mudar o remote do clone) + rebuild do serviço checkout-uk.
 set -euo pipefail
 
 COMPOSE_DIR=/home/hermes/dronline-plus
@@ -29,13 +30,20 @@ cd "$REPO_DIR" || fail "não encontro $REPO_DIR"
 current_branch=$(git rev-parse --abbrev-ref HEAD)
 [ "$current_branch" = "$BRANCH" ] || fail "o clone está no branch '$current_branch', esperado '$BRANCH'"
 
-before=$(git rev-parse --short HEAD)
-log "commit antes: $before"
+before=$(git rev-parse HEAD)
+log "commit antes: $(git rev-parse --short "$before")"
 
-GIT_TERMINAL_PROMPT=0 git pull --ff-only origin "$BRANCH" || fail "git pull --ff-only falhou (alterações locais ou sem credenciais?)"
+# O origin do clone é HTTPS (a palavra-passe falha) e não se altera.
+# A deploy key só de leitura já está em ~/.ssh/github_checkout_ro.
+GIT_TERMINAL_PROMPT=0 \
+  GIT_SSH_COMMAND="ssh -i ${HOME}/.ssh/github_checkout_ro -o IdentitiesOnly=yes" \
+  git pull --ff-only "git@github.com:armeniovganga/dronline-plus-checkout.git" "$BRANCH" \
+  || fail "git pull --ff-only falhou (alterações locais ou a deploy key não leu o main?)"
 
-after=$(git rev-parse --short HEAD)
-log "commit depois: $after"
+fetched=$(git rev-parse FETCH_HEAD)
+after=$(git rev-parse HEAD)
+[ "$after" = "$fetched" ] || fail "HEAD ($(git rev-parse --short "$after")) não coincide com o main obtido ($(git rev-parse --short "$fetched"))"
+log "commit depois: $(git rev-parse --short "$after")"
 
 cd "$COMPOSE_DIR" || fail "não encontro $COMPOSE_DIR"
 docker compose up -d --build "$SERVICE" || fail "docker compose up falhou"
