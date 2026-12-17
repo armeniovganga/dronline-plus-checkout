@@ -4,6 +4,28 @@ import { countryConfig } from './countries.js';
 export const COUNTRY = countryConfig(process.env.COUNTRY);
 export const PLANS = COUNTRY.plans;
 
+// Price ids desta instância (um processo = um país). Os nomes antigos continuam a funcionar.
+export function annualPriceFromEnv(env = process.env) {
+  return env.STRIPE_PRICE_ANNUAL || env.STRIPE_PRICE_ANUAL || '';
+}
+export function monthlyPriceFromEnv(env = process.env) {
+  return env.STRIPE_PRICE_MONTHLY || env.STRIPE_PRICE_MENSAL || '';
+}
+
+// IE/PT mensal têm requiresPriceEnv: sem price id no .env o plano não é oferecido
+// e /checkout?plan=monthly volta à página Plus. O UK mensal não tem esta flag.
+export function planIsOffered(plan, env = process.env) {
+  if (!plan) return false;
+  if (!plan.requiresPriceEnv) return true;
+  if (plan.id === 'monthly') return Boolean(monthlyPriceFromEnv(env));
+  if (plan.id === 'annual') return Boolean(annualPriceFromEnv(env));
+  return false;
+}
+
+export function offeredPlans(plans = PLANS, env = process.env) {
+  return Object.fromEntries(Object.entries(plans).filter(([, plan]) => planIsOffered(plan, env)));
+}
+
 // Legacy Portuguese plan slugs (old links and old test subscriptions) -> English ids.
 export const LEGACY_PLAN_IDS = { anual: 'annual', mensal: 'monthly' };
 

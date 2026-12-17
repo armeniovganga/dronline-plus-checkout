@@ -178,7 +178,7 @@ script. Ele troca os Payment Links pelo checkout e acrescenta os UTMs, gclid e f
 | `GTM_ID` | `GTM-XXXXXXX` | Vazio = GTM não é carregado (o dataLayer funciona na mesma). |
 | `COOKIE_DOMAIN` | `dronline.uk` | Vazio em local. |
 | `PLANS_URL` | `https://dronline.uk/dronlineplus/` | Para onde volta o "Change how you pay" e para onde vão `/`, `/plus` e `/checkout` sem `plan` válido (302, com a query string toda). |
-| `STRIPE_PRICE_ANNUAL`, `STRIPE_PRICE_MONTHLY` | `price_…` | Opcional. Os nomes antigos `STRIPE_PRICE_ANUAL` / `STRIPE_PRICE_MENSAL` continuam a funcionar. |
+| `STRIPE_PRICE_ANNUAL`, `STRIPE_PRICE_MONTHLY` | `price_…` | Opcionais no UK (há lookup_key). Na Irlanda e em Portugal, `STRIPE_PRICE_MONTHLY` é o que abre `/checkout?plan=monthly` (€15/mês e 4,90 €/mês); vazio = esse URL redireciona para a página Plus. Os nomes antigos `STRIPE_PRICE_ANUAL` / `STRIPE_PRICE_MENSAL` continuam a funcionar. |
 | `STRIPE_AUTOMATIC_TAX` | `true` | Opcional. Liga `automatic_tax` nas subscrições; os preços do Stripe têm de ter `tax_behavior` definido. |
 | `HOST` | vazio (no preview: `127.0.0.1`) | Interface onde a app escuta. Atrás de um proxy no mesmo servidor, usar `127.0.0.1`. |
 | `BASE_PATH` | vazio (no preview: `/dronline-plus`) | Pasta onde a app corre. Todos os links da app são relativos, por isso funciona na raiz ou numa pasta. |

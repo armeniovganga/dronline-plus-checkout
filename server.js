@@ -3,7 +3,7 @@ import Stripe from 'stripe';
 import { appendFile, mkdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { COUNTRY, PLANS, LEGACY_PLAN_IDS, PRODUCT_NAME, ATTRIBUTION_KEYS } from './plans.js';
+import { COUNTRY, PLANS, LEGACY_PLAN_IDS, PRODUCT_NAME, ATTRIBUTION_KEYS, annualPriceFromEnv, monthlyPriceFromEnv, offeredPlans } from './plans.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const {
@@ -16,10 +16,6 @@ const {
   PLANS_URL = '', // vazio = página Plus do país (countries.js)
   PAYMENT_METHODS = '', // ex.: card,link — vazio = os do país (countries.js)
   BASE_PATH = '', // ex.: /dronline-plus quando corre numa pasta (preview.gangasdigital.pt/dronline-plus)
-  STRIPE_PRICE_ANNUAL = '',
-  STRIPE_PRICE_MONTHLY = '',
-  STRIPE_PRICE_ANUAL = '', // nome antigo, ainda aceite
-  STRIPE_PRICE_MENSAL = '', // nome antigo, ainda aceite
   STRIPE_AUTOMATIC_TAX = '', // 'true' liga o automatic_tax do Stripe Tax nas subscrições
   ALLOW_INDEXING = '',
   PORT = 3000,
@@ -42,10 +38,14 @@ const DATA_DIR = path.join(__dirname, 'data');
 // Preços: encontra-os pelo lookup_key; em test mode cria-os se não existirem.
 // ---------------------------------------------------------------------------
 const priceIds = {};
-if (STRIPE_PRICE_ANNUAL || STRIPE_PRICE_ANUAL) priceIds.annual = STRIPE_PRICE_ANNUAL || STRIPE_PRICE_ANUAL;
-if (STRIPE_PRICE_MONTHLY || STRIPE_PRICE_MENSAL) priceIds.monthly = STRIPE_PRICE_MONTHLY || STRIPE_PRICE_MENSAL;
+const annualPrice = annualPriceFromEnv();
+const monthlyPrice = monthlyPriceFromEnv();
+if (annualPrice) priceIds.annual = annualPrice;
+if (monthlyPrice) priceIds.monthly = monthlyPrice;
+// Planos que esta instância oferece. IE/PT mensal só entram com price id no .env.
+const ACTIVE_PLANS = offeredPlans(PLANS);
 async function ensurePrices() {
-  const plans = Object.values(PLANS).filter((p) => !priceIds[p.id]);
+  const plans = Object.values(ACTIVE_PLANS).filter((p) => !priceIds[p.id]);
   if (!plans.length) return;
   const { data } = await stripe.prices.list({ lookup_keys: plans.map((p) => p.lookupKey), active: true, limit: 100 });
   for (const price of data) {
@@ -151,9 +151,10 @@ app.use(express.json({ limit: '20kb' }));
 
 // Configuração pública para o browser (sem segredos).
 app.get('/config.js', (_req, res) => {
-  const plans = Object.fromEntries(Object.values(PLANS).map((p) => [p.id, {
+  const plans = Object.fromEntries(Object.values(ACTIVE_PLANS).map((p) => [p.id, {
     id: p.id, name: p.name, description: p.description, amount: p.amount,
     currency: p.currency, intervalLabel: p.intervalLabel,
+    ...(p.billingNote ? { billingNote: p.billingNote } : {}),
   }]));
   res.type('application/javascript').set('Cache-Control', 'no-store').send(
     `window.APP_CONFIG = ${JSON.stringify({
@@ -176,7 +177,7 @@ app.get('/config.js', (_req, res) => {
 // 1) Cria o Customer e a Subscription (incompleta até o pagamento ser confirmado).
 app.post('/api/subscriptions', async (req, res) => {
   const { plan: planId, email, name, attribution, terms } = req.body ?? {};
-  const plan = has(PLANS, planId) ? PLANS[planId] : undefined;
+  const plan = has(ACTIVE_PLANS, planId) ? ACTIVE_PLANS[planId] : undefined;
   if (!plan) return res.status(400).json({ error: 'Invalid plan.' });
   if (COUNTRY.requireTermsCheckbox && terms !== true) return res.status(400).json({ error: COUNTRY.t.terms_required });
   if (!priceIds[plan.id]) {
@@ -282,9 +283,12 @@ app.get('/', redirectToPlans);
 app.get('/plus', redirectToPlans);
 app.get('/checkout', (req, res, next) => {
   const plan = req.query.plan;
-  if (has(PLANS, plan)) return page('checkout.html')(req, res, next);
+  if (has(ACTIVE_PLANS, plan)) return page('checkout.html')(req, res, next);
   if (has(LEGACY_PLAN_IDS, plan)) { // ?plan=anual -> ?plan=annual (mantém os restantes parâmetros)
-    const pairs = rawQuery(req).split('&').filter(Boolean).map((p) => (paramName(p) === 'plan' ? 'plan=' + LEGACY_PLAN_IDS[plan] : p));
+    const target = LEGACY_PLAN_IDS[plan];
+    // Sem o price id, o mensal de IE/PT não existe: volta à página Plus, como ?plan=monthly.
+    if (!has(ACTIVE_PLANS, target)) return redirectToPlans(req, res);
+    const pairs = rawQuery(req).split('&').filter(Boolean).map((p) => (paramName(p) === 'plan' ? 'plan=' + target : p));
     return res.redirect(302, withQuery(mountPrefix + '/checkout', pairs));
   }
   return redirectToPlans(req, res);

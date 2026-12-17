@@ -1,0 +1,134 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { describe, it } from 'node:test';
+import { countryConfig } from '../countries.js';
+import { annualPriceFromEnv, monthlyPriceFromEnv, offeredPlans, planIsOffered } from '../plans.js';
+
+const uk = countryConfig('uk');
+const ie = countryConfig('ie');
+const pt = countryConfig('pt');
+
+const checkoutJs = readFileSync(new URL('../public/js/checkout.js', import.meta.url), 'utf8');
+const trackingJs = readFileSync(new URL('../public/js/tracking.js', import.meta.url), 'utf8');
+const successJs = readFileSync(new URL('../public/js/success.js', import.meta.url), 'utf8');
+
+function ecommerce(plan) {
+  return {
+    currency: plan.currency.toUpperCase(),
+    value: plan.amount / 100,
+    item_id: 'plus_' + plan.id,
+  };
+}
+
+describe('planos UK inalterados', () => {
+  it('mantém anual e mensal, métodos e textos', () => {
+    assert.equal(uk.plans.annual.amount, 14900);
+    assert.equal(uk.plans.annual.currency, 'gbp');
+    assert.equal(uk.plans.annual.interval, 'year');
+    assert.equal(uk.plans.annual.description, '12 months of access, paid once. Renews automatically at £149 a year.');
+    assert.equal(uk.plans.monthly.amount, 1499);
+    assert.equal(uk.plans.monthly.currency, 'gbp');
+    assert.equal(uk.plans.monthly.interval, 'month');
+    assert.equal(uk.plans.monthly.requiresPriceEnv, undefined);
+    assert.deepEqual(uk.paymentMethods, ['card', 'link']);
+    assert.equal(uk.requireTermsCheckbox, false);
+  });
+
+  it('oferece o mensal mesmo sem STRIPE_PRICE_MONTHLY', () => {
+    const offered = offeredPlans(uk.plans, {});
+    assert.deepEqual(Object.keys(offered), ['annual', 'monthly']);
+  });
+});
+
+describe('plano mensal da Irlanda', () => {
+  it('é €15/mês em EUR, sem alterar o anual de €150', () => {
+    assert.equal(ie.plans.annual.amount, 15000);
+    assert.equal(ie.plans.annual.currency, 'eur');
+    assert.equal(ie.plans.annual.interval, 'year');
+    assert.equal(ie.plans.annual.description, '12 months of cover, paid once. Renews automatically at €150 a year.');
+    assert.equal(ie.plans.monthly.amount, 1500);
+    assert.equal(ie.plans.monthly.currency, 'eur');
+    assert.equal(ie.plans.monthly.interval, 'month');
+    assert.equal(ie.plans.monthly.intervalLabel, 'month');
+    assert.equal(ie.plans.monthly.requiresPriceEnv, true);
+    assert.match(ie.plans.monthly.name, /monthly/i);
+    assert.match(ie.plans.monthly.description, /€15/);
+    assert.match(ie.plans.monthly.description, /billed every month/i);
+    assert.match(ie.plans.monthly.billingNote, /Monthly billing/);
+    assert.match(ie.plans.monthly.billingNote, /annual plan/);
+    assert.match(ie.plans.monthly.billingNote, /€150 a year, paid once/);
+    assert.deepEqual(ie.paymentMethods, ['card', 'link', 'klarna']);
+    assert.equal(ie.requireTermsCheckbox, false);
+    assert.equal(ie.t.perk_1, 'Unlimited appointments with your GP (subject to availability and fair use)');
+  });
+
+  it('dataLayer: valor 15, moeda EUR, item plus_monthly', () => {
+    assert.deepEqual(ecommerce(ie.plans.monthly), { currency: 'EUR', value: 15, item_id: 'plus_monthly' });
+  });
+
+  it('só é oferecido com o price id no env', () => {
+    assert.equal(planIsOffered(ie.plans.monthly, {}), false);
+    assert.equal(planIsOffered(ie.plans.annual, {}), true);
+    assert.deepEqual(Object.keys(offeredPlans(ie.plans, {})), ['annual']);
+    assert.deepEqual(Object.keys(offeredPlans(ie.plans, { STRIPE_PRICE_MONTHLY: 'price_ie_monthly' })), ['annual', 'monthly']);
+    assert.deepEqual(Object.keys(offeredPlans(ie.plans, { STRIPE_PRICE_MENSAL: 'price_ie_legacy' })), ['annual', 'monthly']);
+  });
+});
+
+describe('plano mensal de Portugal', () => {
+  it('é 4,90 €/mês em EUR, sem alterar o anual de 58,80 €', () => {
+    assert.equal(pt.plans.annual.amount, 5880);
+    assert.equal(pt.plans.annual.currency, 'eur');
+    assert.equal(pt.plans.annual.interval, 'year');
+    assert.equal(pt.plans.annual.intervalLabel, 'ano');
+    assert.equal(pt.plans.annual.description, '12 meses de acesso, pagos de uma vez. Renova automaticamente a 58,80 € por ano.');
+    assert.equal(pt.plans.monthly.amount, 490);
+    assert.equal(pt.plans.monthly.currency, 'eur');
+    assert.equal(pt.plans.monthly.interval, 'month');
+    assert.equal(pt.plans.monthly.intervalLabel, 'mês');
+    assert.equal(pt.plans.monthly.requiresPriceEnv, true);
+    assert.match(pt.plans.monthly.name, /plano mensal/);
+    assert.match(pt.plans.monthly.description, /cobrança mensal/i);
+    assert.match(pt.plans.monthly.description, /4,90 € por mês/);
+    assert.match(pt.plans.monthly.billingNote, /Cobrança mensal/);
+    assert.match(pt.plans.monthly.billingNote, /Não é o plano anual/);
+    assert.match(pt.plans.monthly.billingNote, /58,80 € por ano, pagos de uma vez/);
+    assert.doesNotMatch(pt.plans.monthly.description, /equivalente/i);
+    assert.doesNotMatch(pt.plans.annual.description, /4,90/);
+    assert.deepEqual(pt.paymentMethods, ['card', 'link', 'klarna', 'paypal']);
+    assert.equal(pt.requireTermsCheckbox, true);
+    assert.equal(pt.t.terms_checkbox, 'Li e aceito os Termos e Condições do Dr.Online Plus e a Política de Privacidade, e peço que o serviço comece de imediato.');
+  });
+
+  it('dataLayer: valor 4.9, moeda EUR, item plus_monthly', () => {
+    assert.deepEqual(ecommerce(pt.plans.monthly), { currency: 'EUR', value: 4.9, item_id: 'plus_monthly' });
+  });
+
+  it('só é oferecido com o price id no env', () => {
+    assert.deepEqual(Object.keys(offeredPlans(pt.plans, {})), ['annual']);
+    assert.deepEqual(Object.keys(offeredPlans(pt.plans, { STRIPE_PRICE_MONTHLY: 'price_pt_monthly' })), ['annual', 'monthly']);
+  });
+});
+
+describe('env dos price ids', () => {
+  it('prefere o nome atual e ainda aceita o antigo', () => {
+    assert.equal(monthlyPriceFromEnv({ STRIPE_PRICE_MONTHLY: 'price_new', STRIPE_PRICE_MENSAL: 'price_old' }), 'price_new');
+    assert.equal(monthlyPriceFromEnv({ STRIPE_PRICE_MENSAL: 'price_old' }), 'price_old');
+    assert.equal(monthlyPriceFromEnv({}), '');
+    assert.equal(annualPriceFromEnv({ STRIPE_PRICE_ANUAL: 'price_old_annual' }), 'price_old_annual');
+    assert.equal(annualPriceFromEnv({ STRIPE_PRICE_ANNUAL: 'price_annual', STRIPE_PRICE_ANUAL: 'price_old' }), 'price_annual');
+  });
+});
+
+describe('contrato do dataLayer no browser', () => {
+  it('mantém os nomes dos eventos e o item_id plus_<plano>', () => {
+    assert.match(trackingJs, /item_id:\s*'plus_'\s*\+\s*plan\.id/);
+    assert.match(trackingJs, /price:\s*plan\.amount\s*\/\s*100/);
+    assert.match(checkoutJs, /currency:\s*plan\.currency\.toUpperCase\(\)/);
+    assert.match(checkoutJs, /value:\s*plan\.amount\s*\/\s*100/);
+    assert.match(checkoutJs, /pushEcommerce\('begin_checkout'/);
+    assert.match(checkoutJs, /pushEcommerce\('add_payment_info'/);
+    assert.match(successJs, /pushEcommerce\('purchase'/);
+    assert.match(checkoutJs, /plan\.billingNote/);
+  });
+});

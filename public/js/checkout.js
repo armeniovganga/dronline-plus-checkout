@@ -28,6 +28,11 @@
   $('#plan-desc').textContent = plan.description;
   $('#plan-price').textContent = fmt(plan.amount, plan.currency);
   $('#plan-interval').textContent = '/' + plan.intervalLabel;
+  var billing = $('#plan-billing');
+  if (billing) {
+    billing.textContent = plan.billingNote || '';
+    billing.hidden = !plan.billingNote;
+  }
   $('#plan-total').textContent = fmt(plan.amount, plan.currency);
   $('#change-plan').href = plansLink();
   if (cfg.testMode) $('#test-badge').hidden = false;
