@@ -9,7 +9,10 @@ com o seu `.env` (`COUNTRY=ie` ou `COUNTRY=pt`, chaves da conta Stripe do país,
 | IE | `dronline-plus-checkout-ie` | `checkout-ie.env` | plus.dronline.ie | GTM-TW9N988 | conta IE |
 | PT | `dronline-plus-checkout-pt` | `checkout-pt.env` | plus.dronline.pt | GTM-TQC5TQR | conta PT |
 
-Planos: UK £149/ano e £14.99/mês; IE só anual €150; PT só anual 58,80 €.
+Planos: UK £149/ano e £14.99/mês; IE €150/ano e €15/mês; PT 58,80 €/ano e 4,90 €/mês.
+Na Irlanda e em Portugal o mensal só abre com `STRIPE_PRICE_MONTHLY` no `.env` desse país
+(price id live, recorrente, `month`, EUR). Sem essa variável, `/checkout?plan=monthly` redireciona
+para a página Plus, como antes. O UK mensal não depende desta variável (lookup_key).
 Métodos (iguais aos Payment Links): UK cartão + Link; IE cartão + Link + Klarna; PT cartão + Link + Klarna + PayPal,
 com caixa obrigatória de aceitação dos termos (guardada em `metadata.terms_accepted_at`).
 

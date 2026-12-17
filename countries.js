@@ -114,6 +114,20 @@ const IE = {
       interval: 'year',
       intervalLabel: 'year',
     },
+    // Só fica disponível com STRIPE_PRICE_MONTHLY (ou STRIPE_PRICE_MENSAL) nesta instância.
+    // Sem o price id, /checkout?plan=monthly continua a ir para a página Plus.
+    monthly: {
+      id: 'monthly',
+      name: 'Dr.Online Plus, monthly plan',
+      description: 'Cover, billed every month at €15. Renews automatically.',
+      billingNote: 'Monthly billing. Not the annual plan (€150 a year, paid once).',
+      lookupKey: 'dronline_plus_ie_monthly_v1',
+      amount: 1500, // cent — €15.00
+      currency: 'eur',
+      interval: 'month',
+      intervalLabel: 'month',
+      requiresPriceEnv: true,
+    },
   },
   t: {
     ...UK.t,
@@ -146,6 +160,20 @@ const PT = {
       currency: 'eur',
       interval: 'year',
       intervalLabel: 'ano',
+    },
+    // 4,90 € por mês, cobrados todos os meses. Não é o equivalente mensal do plano anual
+    // (58,80 € por ano, pagos de uma vez). Sem STRIPE_PRICE_MONTHLY, a rota redireciona.
+    monthly: {
+      id: 'monthly',
+      name: 'Dr.Online Plus, plano mensal',
+      description: 'Acesso com cobrança mensal de 4,90 € por mês. Renova automaticamente.',
+      billingNote: 'Cobrança mensal. Não é o plano anual (58,80 € por ano, pagos de uma vez).',
+      lookupKey: 'dronline_plus_pt_monthly_v1',
+      amount: 490, // cêntimos — 4,90 €
+      currency: 'eur',
+      interval: 'month',
+      intervalLabel: 'mês',
+      requiresPriceEnv: true,
     },
   },
   t: {

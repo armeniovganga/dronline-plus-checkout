@@ -117,6 +117,7 @@ details p{margin:.6rem 0 0}
 .summary .eyebrow{color:var(--mint);border-color:color-mix(in oklch,var(--mint) 50%,transparent)}
 .summary .price-line{font-size:2rem;font-weight:700;margin:1rem 0}
 .summary #plan-interval{font-size:1rem;font-weight:500;opacity:.8}
+.summary .billing-note{margin:0 0 .25rem;font-size:.85rem;font-weight:600;line-height:1.35;color:var(--mint)}
 .summary hr{border:0;border-top:1px solid var(--navy-line);margin:1.25rem 0}
 .summary a{color:var(--mint)}
 .summary .perks{list-style:none;padding:0;margin:1.25rem 0 0;font-size:.9rem}
@@ -174,6 +175,7 @@ details p{margin:.6rem 0 0}
   .summary__price{text-align:right;flex:none}
   .summary .price-line{font-size:1.45rem;line-height:1.1;margin:0}
   .summary #plan-interval{font-size:.85rem}
+  .summary .billing-note{margin:.45rem 0 0;font-size:.75rem}
   .summary__toggle{display:inline-flex;gap:.25rem;align-items:center;background:none;border:0;padding:.15rem 0 0;color:var(--mint);font:inherit;font-size:.8rem;font-weight:600;cursor:pointer;min-height:28px}
   .summary__more{display:none;margin-top:.9rem;padding-top:.9rem;border-top:1px solid var(--navy-line)}
   .summary.is-open .summary__more{display:block}
