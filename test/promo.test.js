@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { countryConfig } from '../countries.js';
 import {
-  createFixtureStripe, durationCopy, publicPromotion, resolvePromotionCode,
-  sanitizePromoCode, shouldReusePending, subscriptionDiscounts,
+  createFixtureStripe, durationCopy, promoCodeFromQuery, publicPromotion, resolvePromotionCode,
+  sanitizePromoCode, shouldReusePending, subscriptionDiscounts, PROMO_URL_PARAM, PROMO_URL_PARAMS,
 } from '../promo.js';
 import { createCheckoutSubscription, subscriptionCheckoutResult } from '../subscription.js';
 
@@ -28,6 +28,20 @@ describe('sanitização do código', () => {
     assert.equal(sanitizePromoCode('  plus20  '), 'plus20');
     assert.equal(sanitizePromoCode('A'.repeat(80)).length, 64);
     assert.equal(sanitizePromoCode(null), '');
+  });
+});
+
+describe('código promocional no URL', () => {
+  it('usa promo como parâmetro principal e aceita os aliases', () => {
+    assert.equal(PROMO_URL_PARAM, 'promo');
+    assert.deepEqual(PROMO_URL_PARAMS, ['promo', 'prefilled_promo_code', 'coupon']);
+    assert.equal(promoCodeFromQuery('plan=annual&utm_source=phonecall&promo=UPGRADEPLUS39'), 'UPGRADEPLUS39');
+    assert.equal(promoCodeFromQuery('?prefilled_promo_code=PLUS20'), 'PLUS20');
+    assert.equal(promoCodeFromQuery('coupon=EURO2'), 'EURO2');
+    assert.equal(promoCodeFromQuery('promo=UPGRADEPLUS39&coupon=PLUS20&prefilled_promo_code=EURO2'), 'UPGRADEPLUS39');
+    assert.equal(promoCodeFromQuery('utm_source=phonecall'), '');
+    assert.equal(promoCodeFromQuery('promo=%20PLUS20%20'), 'PLUS20');
+    assert.equal(promoCodeFromQuery(new URLSearchParams('plan=annual&promo=FIRST')), 'FIRST');
   });
 });
 

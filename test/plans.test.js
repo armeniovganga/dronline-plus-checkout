@@ -148,4 +148,16 @@ describe('contrato do dataLayer no browser', () => {
     assert.match(checkoutJs, /plan\.promoCodesEnabled/);
     assert.match(checkoutJs, /promoCode: promoEnabled \? promoCode : undefined/);
   });
+
+  it('pré-preenche e aplica o código promocional vindo do URL', () => {
+    assert.match(checkoutJs, /PROMO_URL_PARAMS = \['promo', 'prefilled_promo_code', 'coupon'\]/);
+    assert.match(checkoutJs, /urlPromoCode = promoEnabled \? promoCodeFromUrl\(params\) : ''/);
+    assert.match(checkoutJs, /\$\('#promo-code'\)\.value = urlPromoCode/);
+    assert.match(checkoutJs, /applyPromo\(\)\.finally/);
+    assert.match(checkoutJs, /promoBootPending/);
+    assert.match(checkoutJs, /promoBootPending \|\| promoBusy/);
+    assert.match(checkoutJs, /DRO\.attributionQuery\(\)\.forEach/);
+    assert.match(checkoutJs, /attribution: DRO\.getAttribution\(\)/);
+    assert.match(trackingJs, /'utm_source'/);
+  });
 });

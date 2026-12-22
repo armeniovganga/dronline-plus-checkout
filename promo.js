@@ -6,6 +6,11 @@
 
 export const PROMO_CODE_MAX_LENGTH = 64;
 
+// Parâmetro principal nos links (Google Sheet, chamadas, etc.).
+// Os aliases cobrem a convenção do Stripe Checkout e links antigos com "coupon".
+export const PROMO_URL_PARAM = 'promo';
+export const PROMO_URL_PARAMS = ['promo', 'prefilled_promo_code', 'coupon'];
+
 // Mínimos de cobrança Stripe (unidade menor). Subscrições aceitam 0 com cupão;
 // qualquer valor positivo abaixo do mínimo é recusado.
 export const MIN_CHARGE_AMOUNT = { eur: 50, gbp: 30, usd: 50 };
@@ -15,6 +20,18 @@ const CODE_RE = /^[A-Za-z0-9_-]+$/;
 export function sanitizePromoCode(input) {
   if (typeof input !== 'string') return '';
   return input.trim().slice(0, PROMO_CODE_MAX_LENGTH);
+}
+
+// Lê o código promocional do URL. `promo` ganha a `prefilled_promo_code` e a `coupon`.
+export function promoCodeFromQuery(input) {
+  const params = input instanceof URLSearchParams
+    ? input
+    : new URLSearchParams(typeof input === 'string' ? input.replace(/^\?/, '') : '');
+  for (const key of PROMO_URL_PARAMS) {
+    const code = sanitizePromoCode(params.get(key) || '');
+    if (code) return code;
+  }
+  return '';
 }
 
 export function minChargeAmount(currency) {

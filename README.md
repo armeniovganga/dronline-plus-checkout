@@ -99,6 +99,16 @@ O painel **"Tracking events"** mostra cada evento a acontecer, página a página
 `transaction_id` e o valor. No Stripe (test mode), a subscrição aparece com os UTMs e o gclid em `metadata`.
 `?demo=0` desliga o painel.
 
+## Código promocional no URL
+
+No plano anual de Portugal (`promoCodesEnabled`), o checkout lê o código do URL, preenche o campo e aplica-o ao carregar a página:
+
+```
+https://plus.dronline.pt/checkout?plan=annual&utm_source=phonecall&promo=UPGRADEPLUS39
+```
+
+O parâmetro principal é **`promo`**. Também são aceites `prefilled_promo_code` (convenção do Stripe Checkout) e `coupon`; se vier mais do que um, ganha `promo`. Os UTMs e restantes parâmetros de atribuição mantêm-se. Um código inválido, expirado ou indisponível mostra o erro no bloco do cupão e o pagamento segue sem desconto.
+
 Dica: depois do CVC, carregar em Tab antes de "Pay and subscribe" (o Stripe abre uma caixa opcional do Link que
 desloca o botão).
 

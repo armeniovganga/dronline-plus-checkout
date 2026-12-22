@@ -4,6 +4,17 @@
   var params = new URLSearchParams(location.search);
   var plan = Object.hasOwn(cfg.plans, params.get('plan')) ? cfg.plans[params.get('plan')] : null;
   var promoEnabled = Boolean(plan && plan.promoCodesEnabled);
+  // Parâmetro principal: promo. Aliases: prefilled_promo_code (Stripe Checkout) e coupon.
+  var PROMO_URL_PARAMS = ['promo', 'prefilled_promo_code', 'coupon'];
+  function promoCodeFromUrl(searchParams) {
+    for (var i = 0; i < PROMO_URL_PARAMS.length; i++) {
+      var raw = searchParams.get(PROMO_URL_PARAMS[i]);
+      var code = raw ? String(raw).trim().slice(0, 64) : '';
+      if (code) return code;
+    }
+    return '';
+  }
+  var urlPromoCode = promoEnabled ? promoCodeFromUrl(params) : '';
   var $ = function (s) { return document.querySelector(s); };
   var fmt = function (cents, cur) {
     return new Intl.NumberFormat(cfg.locale || 'en-GB', { style: 'currency', currency: cur.toUpperCase() }).format(cents / 100);
@@ -50,6 +61,15 @@
   var ecommerce = { currency: plan.currency.toUpperCase(), value: plan.amount / 100, items: [DRO.planItem(plan)] };
   DRO.pushEcommerce('begin_checkout', ecommerce, { plan_id: plan.id });
 
+  var appliedPromo = null;
+  var amountDue = plan.amount;
+  var promoBusy = false;
+  // Enquanto o código do URL ainda está a ser validado, o Pay e o Express Checkout ficam bloqueados
+  // para o amount do Elements (incluindo 100% / modo setup) ficar estável antes do ready ou depois dele.
+  var promoBootPending = Boolean(urlPromoCode);
+  var paymentReady = false;
+  var expressAvailable = false;
+
   // Stripe: Express Checkout (Apple Pay / Google Pay / Link) + Payment Element (modo "deferred":
   // a subscrição só é criada ao submeter). Só cartão e Link, como no checkout de produção do Stripe UK.
   var METHODS = cfg.paymentMethods || ['card', 'link'];
@@ -80,14 +100,13 @@
     buttonHeight: 48,
   });
   expressCheckoutElement.mount('#express-checkout-element');
-  var expressAvailable = false;
   expressCheckoutElement.on('ready', function (event) {
     var available = event && event.availablePaymentMethods;
     expressAvailable = !!available && Object.keys(available).some(function (k) { return available[k]; });
     syncExpressVisibility();
   });
   function syncExpressVisibility() {
-    var hide = !expressAvailable || amountDue === 0;
+    var hide = !expressAvailable || amountDue === 0 || promoBootPending || promoBusy;
     $('#express-divider').hidden = hide;
     $('#express-checkout-element').hidden = hide;
   }
@@ -100,6 +119,7 @@
   }
 
   expressCheckoutElement.on('click', function (event) {
+    if (promoBootPending || promoBusy) return; // espera o cupão do URL / a validação em curso
     if (!termsAccepted()) return; // sem resolve(): a janela do Apple Pay / Google Pay não abre
     showError('');
     event.resolve({ emailRequired: true });
@@ -107,20 +127,33 @@
 
   var paymentElement = elements.create('payment', { layout: 'tabs' });
   paymentElement.mount('#payment-element');
-  paymentElement.on('ready', function () { $('#pay').disabled = false; });
+  paymentElement.on('ready', function () {
+    paymentReady = true;
+    syncPayButton();
+  });
 
   var form = $('#payment-form');
   var errorBox = $('#error');
   var pending = null; // reaproveita a subscrição se o pagamento falhar e a pessoa tentar de novo
   var paymentInfoSent = false;
-  var appliedPromo = null;
-  var amountDue = plan.amount;
-  var promoBusy = false;
 
   function showError(msg) { errorBox.textContent = msg; errorBox.hidden = !msg; }
+  function payLabel() {
+    return amountDue === 0 ? (T.promo_pay_zero || T.pay) : T.pay;
+  }
+  function syncPayButton() {
+    if ($('#pay').textContent === T.processing) return;
+    $('#pay').disabled = !paymentReady || promoBusy || promoBootPending;
+    $('#pay').textContent = payLabel();
+  }
   function setLoading(on) {
-    $('#pay').disabled = on;
-    $('#pay').textContent = on ? T.processing : (amountDue === 0 ? (T.promo_pay_zero || T.pay) : T.pay);
+    if (on) {
+      $('#pay').disabled = true;
+      $('#pay').textContent = T.processing;
+      return;
+    }
+    $('#pay').textContent = payLabel();
+    syncPayButton();
   }
 
   function currentPromoCode() {
@@ -163,9 +196,7 @@
     }
     var zeroNote = $('#promo-zero');
     if (zeroNote) zeroNote.hidden = amountDue !== 0;
-    if (!($('#pay').disabled && $('#pay').textContent === T.processing)) {
-      $('#pay').textContent = amountDue === 0 ? (T.promo_pay_zero || T.pay) : T.pay;
-    }
+    syncPayButton();
     syncExpressVisibility();
     syncEcommerce();
   }
@@ -201,6 +232,8 @@
     }
     if (remove) remove.disabled = on;
     if (input) input.disabled = on || Boolean(appliedPromo);
+    syncPayButton();
+    syncExpressVisibility();
   }
 
   async function applyPromo() {
@@ -230,7 +263,11 @@
       renderTotals();
       syncElementsAmount();
     } catch (err) {
+      // Código inválido, expirado ou indisponível: o input fica editável para corrigir ou pagar sem cupão.
+      appliedPromo = null;
+      amountDue = plan.amount;
       setPromoStatus(err && err.message ? err.message : T.promo_invalid, 'error');
+      renderTotals();
     }
     setPromoBusy(false);
   }
@@ -256,6 +293,16 @@
     $('#promo-code').addEventListener('keydown', function (e) {
       if (e.key === 'Enter') { e.preventDefault(); applyPromo(); }
     });
+    if (urlPromoCode) {
+      $('#promo-code').value = urlPromoCode;
+      applyPromo().finally(function () {
+        promoBootPending = false;
+        syncPayButton();
+        syncExpressVisibility();
+      });
+    }
+  } else {
+    promoBootPending = false;
   }
 
   // add_payment_info: uma só vez por visita, venha do formulário ou do Express Checkout.
@@ -293,7 +340,9 @@
   }
 
   function returnUrl(sub) {
-    return new URL('success?subscription_id=' + encodeURIComponent(sub.subscriptionId), location.href).href;
+    var url = new URL('success?subscription_id=' + encodeURIComponent(sub.subscriptionId), location.href);
+    DRO.attributionQuery().forEach(function (v, k) { url.searchParams.set(k, v); });
+    return url.href;
   }
 
   async function confirmSubscription(sub, extra) {
@@ -322,6 +371,10 @@
   // Express Checkout (Apple Pay / Google Pay / Link)
   expressCheckoutElement.on('confirm', async function (event) {
     showError('');
+    if (promoBootPending || promoBusy) {
+      if (event.paymentFailed) event.paymentFailed({ reason: 'fail' });
+      return;
+    }
     var billing = event.billingDetails || {};
     var email = (billing.email || '').trim();
     var name = (billing.name || '').trim();
@@ -346,6 +399,7 @@
     var name = $('#name').value.trim();
     if (!form.reportValidity()) return;
     if (!termsAccepted()) return;
+    if (promoBootPending || promoBusy) return;
     setLoading(true);
     trackPaymentInfo();
 

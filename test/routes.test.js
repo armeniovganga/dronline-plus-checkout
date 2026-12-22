@@ -106,6 +106,9 @@ describe('Portugal sem STRIPE_PRICE_MONTHLY', () => {
     assert.ok(html.indexOf('id="summary"') < html.indexOf('id="promo"'));
     assert.ok(html.indexOf('id="promo"') < html.indexOf('id="plan-total"'));
     assert.ok(html.indexOf('id="promo"') < html.indexOf('id="payment-form"'));
+    const withPromo = await fetch(server.base + '/checkout?plan=annual&utm_source=phonecall&promo=UPGRADEPLUS39');
+    assert.equal(withPromo.status, 200);
+    assert.match(await withPromo.text(), /id="promo-code"/);
   });
 
   it('recusa criar a subscrição mensal', async () => {
@@ -148,6 +151,12 @@ describe('Portugal com STRIPE_PRICE_MONTHLY', () => {
     assert.equal(res.status, 302);
     assert.equal(res.headers.get('location'), '/checkout?plan=monthly&utm_campaign=plus');
   });
+
+  it('redireciona ?plan=anual para annual e preserva promo e UTMs', async () => {
+    const res = await fetch(server.base + '/checkout?plan=anual&utm_source=phonecall&promo=UPGRADEPLUS39&utm_medium=phone', { redirect: 'manual' });
+    assert.equal(res.status, 302);
+    assert.equal(res.headers.get('location'), '/checkout?plan=annual&utm_source=phonecall&promo=UPGRADEPLUS39&utm_medium=phone');
+  });
 });
 
 describe('Irlanda sem e com price mensal', () => {
@@ -166,6 +175,8 @@ describe('Irlanda sem e com price mensal', () => {
     assert.equal(cfg.plans.annual.amount, 15000);
     assert.equal(cfg.requireTermsCheckbox, false);
     assert.equal(cfg.plans.annual.promoCodesEnabled, false);
+    const iePromoUrl = await fetch(off.base + '/checkout?plan=annual&promo=PLUS20&utm_source=phonecall');
+    assert.equal(iePromoUrl.status, 200);
     assert.deepEqual(cfg.paymentMethods, ['card', 'link', 'klarna']);
     assert.equal(cfg.locale, 'en-IE');
     const iePromo = await fetch(off.base + '/api/promo-codes', {
@@ -213,6 +224,8 @@ describe('Reino Unido', () => {
     assert.equal(cfg.locale, 'en-GB');
     assert.equal(cfg.plans.annual.promoCodesEnabled, false);
     assert.equal(cfg.plans.monthly.promoCodesEnabled, false);
+    const ukPromoUrl = await fetch(server.base + '/checkout?plan=annual&utm_source=phonecall&promo=UPGRADEPLUS39');
+    assert.equal(ukPromoUrl.status, 200);
     const ukPromo = await fetch(server.base + '/api/promo-codes', {
       method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ plan: 'annual', code: 'PLUS20' }),
@@ -288,6 +301,15 @@ describe('Portugal códigos promocionais (fixtures, sem Stripe live)', () => {
     assert.equal(product.res.status, 400);
     const min = await apply({ plan: 'annual', code: 'MIN50' });
     assert.equal(min.res.status, 200);
+  });
+
+  it('trata first_time_transaction sem email como pré-visualização pendente', async () => {
+    const first = await apply({ plan: 'annual', code: 'FIRST' });
+    assert.equal(first.res.status, 200);
+    assert.equal(first.data.code, 'FIRST');
+    assert.equal(first.data.firstTimeOnly, true);
+    assert.equal(first.data.firstTimePending, true);
+    assert.equal(first.data.amountDue, 4410);
   });
 
   it('descreve a duração repeating e o 100% no anual', async () => {
