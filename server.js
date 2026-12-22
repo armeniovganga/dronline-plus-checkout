@@ -3,7 +3,7 @@ import Stripe from 'stripe';
 import { appendFile, mkdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { COUNTRY, PLANS, LEGACY_PLAN_IDS, PRODUCT_NAME, ATTRIBUTION_KEYS, annualPriceFromEnv, monthlyPriceFromEnv, offeredPlans } from './plans.js';
+import { COUNTRY, PLANS, LEGACY_PLAN_IDS, PRODUCT_NAME, ATTRIBUTION_KEYS, annualPriceFromEnv, monthlyPriceFromEnv, offeredPlans, planAllowsPromoCodes } from './plans.js';
 import { createFixtureStripe, publicPromotion, resolvePromotionCode, sanitizePromoCode } from './promo.js';
 import { createCheckoutSubscription } from './subscription.js';
 
@@ -159,6 +159,7 @@ app.get('/config.js', (_req, res) => {
   const plans = Object.fromEntries(Object.values(ACTIVE_PLANS).map((p) => [p.id, {
     id: p.id, name: p.name, description: p.description, amount: p.amount,
     currency: p.currency, intervalLabel: p.intervalLabel,
+    promoCodesEnabled: planAllowsPromoCodes(p),
     ...(p.billingNote ? { billingNote: p.billingNote } : {}),
   }]));
   res.type('application/javascript').set('Cache-Control', 'no-store').send(
@@ -172,7 +173,6 @@ app.get('/config.js', (_req, res) => {
       stripeLocale: COUNTRY.stripeLocale,
       paymentMethods: METHODS,
       requireTermsCheckbox: COUNTRY.requireTermsCheckbox,
-      promoCodesEnabled: Boolean(COUNTRY.promoCodesEnabled),
       t: COUNTRY.t,
       testMode: TEST_MODE,
       plans,
@@ -192,10 +192,10 @@ async function priceIdFor(plan) {
 
 // Valida um código promocional no Stripe da conta deste país. Não devolve IDs de cupão.
 app.post('/api/promo-codes', async (req, res) => {
-  if (!COUNTRY.promoCodesEnabled) return res.status(404).json({ error: 'Not found.' });
   const { plan: planId, code, email } = req.body ?? {};
   const plan = has(ACTIVE_PLANS, planId) ? ACTIVE_PLANS[planId] : undefined;
   if (!plan) return res.status(400).json({ error: COUNTRY.t.error_generic });
+  if (!planAllowsPromoCodes(plan)) return res.status(404).json({ error: 'Not found.' });
   const priceId = await priceIdFor(plan);
   if (!priceId && !PROMO_FIXTURES) return res.status(503).json({ error: COUNTRY.t.promo_unavailable });
   try {
@@ -226,6 +226,10 @@ app.post('/api/subscriptions', async (req, res) => {
   if (typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return res.status(400).json({ error: 'Please enter a valid email address.' });
   }
+  const submittedPromo = sanitizePromoCode(promoCode);
+  if (submittedPromo && !planAllowsPromoCodes(plan)) {
+    return res.status(400).json({ error: COUNTRY.t.promo_invalid });
+  }
   const attr = cleanAttribution(attribution);
   try {
     const created = await createCheckoutSubscription({
@@ -236,8 +240,8 @@ app.post('/api/subscriptions', async (req, res) => {
       name,
       attribution: attr,
       termsAcceptedAt: COUNTRY.requireTermsCheckbox ? new Date().toISOString() : '',
-      promoCode: COUNTRY.promoCodesEnabled ? sanitizePromoCode(promoCode) : '',
-      promoEnabled: Boolean(COUNTRY.promoCodesEnabled),
+      promoCode: planAllowsPromoCodes(plan) ? submittedPromo : '',
+      promoEnabled: planAllowsPromoCodes(plan),
       paymentMethods: METHODS,
       automaticTax: STRIPE_AUTOMATIC_TAX === 'true',
       country: COUNTRY.code,

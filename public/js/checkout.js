@@ -3,6 +3,7 @@
   var T = cfg.t || {};
   var params = new URLSearchParams(location.search);
   var plan = Object.hasOwn(cfg.plans, params.get('plan')) ? cfg.plans[params.get('plan')] : null;
+  var promoEnabled = Boolean(plan && plan.promoCodesEnabled);
   var $ = function (s) { return document.querySelector(s); };
   var fmt = function (cents, cur) {
     return new Intl.NumberFormat(cfg.locale || 'en-GB', { style: 'currency', currency: cur.toUpperCase() }).format(cents / 100);
@@ -203,7 +204,7 @@
   }
 
   async function applyPromo() {
-    if (!cfg.promoCodesEnabled || promoBusy) return;
+    if (!promoEnabled || promoBusy) return;
     var input = $('#promo-code');
     var code = (input.value || '').trim();
     if (!code) { setPromoStatus(T.promo_empty, 'error'); return; }
@@ -248,7 +249,7 @@
     syncElementsAmount();
   }
 
-  if (cfg.promoCodesEnabled && $('#promo')) {
+  if (promoEnabled && $('#promo')) {
     $('#promo').hidden = false;
     $('#promo-apply').addEventListener('click', applyPromo);
     $('#promo-remove').addEventListener('click', removePromo);
@@ -275,7 +276,7 @@
       body: JSON.stringify({
         plan: plan.id, email: email, name: name, attribution: DRO.getAttribution(),
         terms: cfg.requireTermsCheckbox ? $('#terms').checked : undefined,
-        promoCode: cfg.promoCodesEnabled ? promoCode : undefined,
+        promoCode: promoEnabled ? promoCode : undefined,
       }),
     });
     var data = await res.json();

@@ -14,8 +14,6 @@ const UK = {
   termsUrl: 'https://dronline.uk/wp-content/uploads/2026/12/Dr.Online_Plus_UK_Terms_Cyber_Days.pdf',
   paymentMethods: ['card', 'link'],
   requireTermsCheckbox: false,
-  // Códigos promocionais no checkout. Ligar só quando a conta Stripe do país tiver Promotion Codes.
-  promoCodesEnabled: false,
   plans: {
     annual: {
       id: 'annual',
@@ -165,7 +163,6 @@ const PT = {
   paymentMethods: ['card', 'link', 'klarna', 'paypal'],
   // O Payment Link de Portugal pede que se aceitem os termos e o início imediato do serviço.
   requireTermsCheckbox: true,
-  promoCodesEnabled: true,
   plans: {
     annual: {
       id: 'annual',
@@ -176,6 +173,8 @@ const PT = {
       currency: 'eur',
       interval: 'year',
       intervalLabel: 'ano',
+      // Códigos promocionais: ligar por plano quando a conta Stripe do país tiver Promotion Codes.
+      promoCodesEnabled: true,
     },
     // 4,90 € por mês, cobrados todos os meses. Não é o equivalente mensal do plano anual
     // (58,80 € por ano, pagos de uma vez). Sem STRIPE_PRICE_MONTHLY, a rota redireciona.

@@ -277,6 +277,21 @@ export function fixtureCatalog() {
         },
       },
     },
+    MONTHLYONLY: {
+      promo: {
+        id: 'promo_fixture_monthly', object: 'promotion_code', active: true, code: 'MONTHLYONLY',
+        customer: null, expires_at: null, max_redemptions: null, times_redeemed: 0,
+        restrictions: { first_time_transaction: false, minimum_amount: null, minimum_amount_currency: null },
+        promotion: {
+          type: 'coupon',
+          coupon: {
+            id: 'monthlyonly', object: 'coupon', valid: true, percent_off: 15, amount_off: null, currency: null,
+            duration: 'once', duration_in_months: null, redeem_by: null, max_redemptions: null, times_redeemed: 0,
+            applies_to: { products: ['prod_pt_monthly'] },
+          },
+        },
+      },
+    },
     MIN50: {
       promo: {
         id: 'promo_fixture_min50', object: 'promotion_code', active: true, code: 'MIN50',
