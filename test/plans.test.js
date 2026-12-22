@@ -32,6 +32,8 @@ describe('planos UK inalterados', () => {
     assert.equal(uk.plans.monthly.requiresPriceEnv, undefined);
     assert.deepEqual(uk.paymentMethods, ['card', 'link']);
     assert.equal(uk.requireTermsCheckbox, false);
+    assert.equal(uk.promoCodesEnabled, false);
+    assert.equal(ie.promoCodesEnabled, false);
   });
 
   it('oferece o mensal mesmo sem STRIPE_PRICE_MONTHLY', () => {
@@ -97,6 +99,10 @@ describe('plano mensal de Portugal', () => {
     assert.doesNotMatch(pt.plans.annual.description, /4,90/);
     assert.deepEqual(pt.paymentMethods, ['card', 'link', 'klarna', 'paypal']);
     assert.equal(pt.requireTermsCheckbox, true);
+    assert.equal(pt.promoCodesEnabled, true);
+    assert.equal(pt.t.promo_label, 'Código promocional');
+    assert.equal(pt.t.promo_apply, 'Aplicar');
+    assert.equal(pt.t.promo_remove, 'Remover');
     assert.equal(pt.t.terms_checkbox, 'Li e aceito os Termos e Condições do Dr.Online Plus e a Política de Privacidade, e peço que o serviço comece de imediato.');
   });
 
@@ -130,5 +136,11 @@ describe('contrato do dataLayer no browser', () => {
     assert.match(checkoutJs, /pushEcommerce\('add_payment_info'/);
     assert.match(successJs, /pushEcommerce\('purchase'/);
     assert.match(checkoutJs, /plan\.billingNote/);
+    assert.match(checkoutJs, /ecommerce\.coupon = appliedPromo\.code/);
+    assert.match(checkoutJs, /value: amountDue \/ 100/);
+    assert.match(checkoutJs, /pending\.email === email && \(pending\.promoCode \|\| ''\) === promoCode/);
+    assert.match(checkoutJs, /elements\.update\(/);
+    assert.match(checkoutJs, /sub\.complete \|\| !sub\.clientSecret/);
+    assert.match(checkoutJs, /stripe\.confirmSetup/);
   });
 });

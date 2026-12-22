@@ -124,6 +124,17 @@ details p{margin:.6rem 0 0}
 .summary .perks li{padding:.3rem 0 .3rem 1.5rem;position:relative;color:oklch(0.88 0.02 255)}
 .summary .perks li::before{content:"✓";position:absolute;left:0;color:var(--mint);font-weight:800}
 .row{display:flex;justify-content:space-between;align-items:center}
+.discount-row{margin:0 0 .45rem;color:var(--mint);font-size:.95rem}
+.discount-row strong{font-weight:700}
+.promo{margin:0 0 1rem}
+.promo .field{margin-bottom:.45rem}
+.promo__row{display:flex;gap:.5rem;align-items:stretch;margin-top:.4rem}
+.promo__row input{flex:1;min-width:0;margin-top:0}
+.promo__row .btn{flex:none;border-radius:12px;padding:.7rem 1rem;white-space:nowrap}
+.promo__status{margin:.15rem 0 0;font-size:.85rem}
+.promo__status.is-error{color:var(--err)}
+.promo__status.is-ok{color:#0f7a4a}
+.price-line s{opacity:.65;font-weight:500;margin-right:.35rem;font-size:.7em}
 .panel h2{font-size:1.35rem;font-weight:600;color:var(--navy);margin:0 0 1.25rem}
 .field{display:block;font-size:.9rem;font-weight:600;color:var(--navy);margin-bottom:1rem}
 .field input{display:block;width:100%;margin-top:.4rem;padding:.8rem 1rem;border:1px solid var(--line);border-radius:12px;font:inherit;font-size:max(16px,1em);color:var(--ink);background:#fff}
@@ -185,6 +196,8 @@ details p{margin:.6rem 0 0}
   #payment-form h2{font-size:1.1rem;margin-bottom:.8rem}
   .field{margin-bottom:.75rem}
   .field input{font-size:16px;padding:.7rem .9rem}
+  .promo{margin-bottom:.75rem}
+  .promo__row .btn{padding:.65rem .85rem;font-size:.9rem}
   #payment-element{margin:.25rem 0 1rem}
   .divider{margin:.7rem 0 .8rem}
   .btn--lg{padding:.9rem 1.25rem;font-size:1.05rem}

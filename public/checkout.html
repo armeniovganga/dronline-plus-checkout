@@ -50,7 +50,9 @@
               <li>{{perk_3}}</li>
             </ul>
             <hr>
+            <div id="discount-row" class="row discount-row" hidden><span>{{promo_discount}} <span id="discount-code"></span></span><strong id="discount-amount"></strong></div>
             <div class="row"><span>{{total_today}}</span><strong id="plan-total"></strong></div>
+            <p id="discount-duration" class="muted small" hidden></p>
             <p class="muted small">{{renews}}</p>
             <a id="change-plan" class="small" href="{{plans_url}}">{{change_plan}}</a>
           </div>
@@ -66,6 +68,17 @@
           <label class="field">{{full_name}}
             <input id="name" type="text" autocomplete="name" placeholder="{{name_placeholder}}">
           </label>
+          <div id="promo" class="promo" hidden>
+            <label class="field" for="promo-code">{{promo_label}}
+              <div class="promo__row">
+                <input id="promo-code" type="text" autocomplete="off" spellcheck="false" maxlength="64" placeholder="{{promo_placeholder}}">
+                <button id="promo-apply" class="btn btn--ghost" type="button">{{promo_apply}}</button>
+                <button id="promo-remove" class="btn btn--ghost" type="button" hidden>{{promo_remove}}</button>
+              </div>
+            </label>
+            <p id="promo-status" class="promo__status" role="status" hidden></p>
+          </div>
+          <p id="promo-zero" class="muted small" hidden>{{promo_no_payment}}</p>
           <div id="payment-element"></div>
           <label id="terms-consent" class="consent-check" hidden><input id="terms" type="checkbox"> <span>{{terms_checkbox}}</span></label>
           <p id="error" class="error" role="alert" hidden></p>

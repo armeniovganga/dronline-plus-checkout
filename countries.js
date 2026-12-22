@@ -14,6 +14,8 @@ const UK = {
   termsUrl: 'https://dronline.uk/wp-content/uploads/2026/12/Dr.Online_Plus_UK_Terms_Cyber_Days.pdf',
   paymentMethods: ['card', 'link'],
   requireTermsCheckbox: false,
+  // Códigos promocionais no checkout. Ligar só quando a conta Stripe do país tiver Promotion Codes.
+  promoCodesEnabled: false,
   plans: {
     annual: {
       id: 'annual',
@@ -88,6 +90,19 @@ const UK = {
     cookie_accept: 'Accept all',
     cookie_save: 'Save choices',
     cookie_label: 'Cookie preferences',
+    promo_label: 'Promotion code',
+    promo_placeholder: 'Enter code',
+    promo_apply: 'Apply',
+    promo_remove: 'Remove',
+    promo_applying: 'Checking…',
+    promo_discount: 'Discount',
+    promo_applied: 'Code applied.',
+    promo_invalid: 'This promotion code is not valid.',
+    promo_empty: 'Enter a promotion code.',
+    promo_unavailable: 'Promotion codes are not available right now.',
+    promo_first_time_pending: 'This code is for first-time customers. We will confirm it when you enter your email.',
+    promo_pay_zero: 'Subscribe',
+    promo_no_payment: 'No payment is due today. We will still save a payment method for renewal if needed.',
   },
 };
 
@@ -150,6 +165,7 @@ const PT = {
   paymentMethods: ['card', 'link', 'klarna', 'paypal'],
   // O Payment Link de Portugal pede que se aceitem os termos e o início imediato do serviço.
   requireTermsCheckbox: true,
+  promoCodesEnabled: true,
   plans: {
     annual: {
       id: 'annual',
@@ -228,6 +244,19 @@ const PT = {
     cookie_accept: 'Aceitar todos',
     cookie_save: 'Guardar escolhas',
     cookie_label: 'Preferências de cookies',
+    promo_label: 'Código promocional',
+    promo_placeholder: 'Introduza o código',
+    promo_apply: 'Aplicar',
+    promo_remove: 'Remover',
+    promo_applying: 'A verificar…',
+    promo_discount: 'Desconto',
+    promo_applied: 'Código aplicado.',
+    promo_invalid: 'Este código promocional não é válido.',
+    promo_empty: 'Introduza um código promocional.',
+    promo_unavailable: 'Os códigos promocionais não estão disponíveis neste momento.',
+    promo_first_time_pending: 'Este código é só para a primeira compra. Confirmamos quando indicar o email.',
+    promo_pay_zero: 'Subscrever',
+    promo_no_payment: 'Não há valor a pagar hoje. Se for necessário, guardamos um método de pagamento para a renovação.',
   },
 };
 
