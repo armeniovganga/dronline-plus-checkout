@@ -103,6 +103,9 @@ describe('Portugal sem STRIPE_PRICE_MONTHLY', () => {
     assert.deepEqual(cfg.paymentMethods, ['card', 'link', 'klarna', 'paypal']);
     assert.match(html, /id="promo"/);
     assert.match(html, /Código promocional/);
+    assert.ok(html.indexOf('id="summary"') < html.indexOf('id="promo"'));
+    assert.ok(html.indexOf('id="promo"') < html.indexOf('id="plan-total"'));
+    assert.ok(html.indexOf('id="promo"') < html.indexOf('id="payment-form"'));
   });
 
   it('recusa criar a subscrição mensal', async () => {
