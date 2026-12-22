@@ -26,6 +26,12 @@ export function offeredPlans(plans = PLANS, env = process.env) {
   return Object.fromEntries(Object.entries(plans).filter(([, plan]) => planIsOffered(plan, env)));
 }
 
+// Códigos promocionais ligam-se por plano (promoCodesEnabled). Sem a flag, o checkout
+// desse plano não mostra o campo e a API recusa o código. IE/UK e o mensal PT ficam desligados.
+export function planAllowsPromoCodes(plan) {
+  return Boolean(plan?.promoCodesEnabled);
+}
+
 // Legacy Portuguese plan slugs (old links and old test subscriptions) -> English ids.
 export const LEGACY_PLAN_IDS = { anual: 'annual', mensal: 'monthly' };
 

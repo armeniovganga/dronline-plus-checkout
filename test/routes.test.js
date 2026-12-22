@@ -99,7 +99,13 @@ describe('Portugal sem STRIPE_PRICE_MONTHLY', () => {
     assert.equal(cfg.country, 'pt');
     assert.equal(cfg.locale, 'pt-PT');
     assert.equal(cfg.requireTermsCheckbox, true);
+    assert.equal(cfg.plans.annual.promoCodesEnabled, true);
     assert.deepEqual(cfg.paymentMethods, ['card', 'link', 'klarna', 'paypal']);
+    assert.match(html, /id="promo"/);
+    assert.match(html, /Código promocional/);
+    assert.ok(html.indexOf('id="summary"') < html.indexOf('id="promo"'));
+    assert.ok(html.indexOf('id="promo"') < html.indexOf('id="plan-total"'));
+    assert.ok(html.indexOf('id="promo"') < html.indexOf('id="payment-form"'));
   });
 
   it('recusa criar a subscrição mensal', async () => {
@@ -133,6 +139,8 @@ describe('Portugal com STRIPE_PRICE_MONTHLY', () => {
     assert.equal(cfg.plans.annual.amount, 5880);
     assert.equal(cfg.plans.annual.billingNote, undefined);
     assert.equal(cfg.plans.annual.description, '12 meses de acesso, pagos de uma vez. Renova automaticamente a 58,80 € por ano.');
+    assert.equal(cfg.plans.annual.promoCodesEnabled, true);
+    assert.equal(cfg.plans.monthly.promoCodesEnabled, false);
   });
 
   it('aceita o slug antigo mensal', async () => {
@@ -157,8 +165,14 @@ describe('Irlanda sem e com price mensal', () => {
     assert.deepEqual(Object.keys(cfg.plans), ['annual']);
     assert.equal(cfg.plans.annual.amount, 15000);
     assert.equal(cfg.requireTermsCheckbox, false);
+    assert.equal(cfg.plans.annual.promoCodesEnabled, false);
     assert.deepEqual(cfg.paymentMethods, ['card', 'link', 'klarna']);
     assert.equal(cfg.locale, 'en-IE');
+    const iePromo = await fetch(off.base + '/api/promo-codes', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ plan: 'annual', code: 'PLUS20' }),
+    });
+    assert.equal(iePromo.status, 404);
   });
 
   it('com price, o checkout mensal leva €15 e o anual fica €150', async () => {
@@ -197,5 +211,96 @@ describe('Reino Unido', () => {
     assert.equal(cfg.requireTermsCheckbox, false);
     assert.deepEqual(cfg.paymentMethods, ['card', 'link']);
     assert.equal(cfg.locale, 'en-GB');
+    assert.equal(cfg.plans.annual.promoCodesEnabled, false);
+    assert.equal(cfg.plans.monthly.promoCodesEnabled, false);
+    const ukPromo = await fetch(server.base + '/api/promo-codes', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ plan: 'annual', code: 'PLUS20' }),
+    });
+    assert.equal(ukPromo.status, 404);
+    const ukSub = await fetch(server.base + '/api/subscriptions', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ plan: 'annual', email: 'a@b.uk', promoCode: 'PLUS20' }),
+    });
+    assert.equal(ukSub.status, 400);
+  });
+});
+
+describe('Portugal códigos promocionais (fixtures, sem Stripe live)', () => {
+  const server = app({ COUNTRY: 'pt', STRIPE_PRICE_MONTHLY: 'price_pt_monthly_dummy', PROMO_FIXTURES: '1' });
+
+  async function apply(body) {
+    const res = await fetch(server.base + '/api/promo-codes', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    return { res, data: await res.json() };
+  }
+
+  it('aceita percent_off e amount_off e devolve o total sem IDs Stripe', async () => {
+    const pct = await apply({ plan: 'annual', code: '  plus20  ' });
+    assert.equal(pct.res.status, 200);
+    assert.equal(pct.data.code, 'PLUS20');
+    assert.equal(pct.data.percentOff, 20);
+    assert.equal(pct.data.discountAmount, 1176);
+    assert.equal(pct.data.amountDue, 4704);
+    assert.equal(pct.data.duration, 'once');
+    assert.match(pct.data.durationMessage, /primeiro pagamento/);
+    assert.match(pct.data.durationMessage, /58,80/);
+    assert.equal(pct.data.id, undefined);
+    assert.equal(pct.data.coupon, undefined);
+
+    const amt = await apply({ plan: 'annual', code: 'EURO2' });
+    assert.equal(amt.res.status, 200);
+    assert.equal(amt.data.amountOff, 200);
+    assert.equal(amt.data.amountDue, 5680);
+    assert.equal(amt.data.duration, 'forever');
+    assert.match(amt.data.durationMessage, /renovações/);
+  });
+
+  it('recusa códigos no plano mensal de Portugal, nas duas APIs', async () => {
+    const monthlyPage = await fetch(server.base + '/checkout?plan=monthly');
+    assert.equal(monthlyPage.status, 200);
+    const cfg = await configOf(server.base);
+    assert.equal(cfg.plans.monthly.promoCodesEnabled, false);
+    assert.equal(cfg.plans.annual.promoCodesEnabled, true);
+
+    const promo = await apply({ plan: 'monthly', code: 'PLUS20' });
+    assert.equal(promo.res.status, 404);
+
+    const sub = await fetch(server.base + '/api/subscriptions', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ plan: 'monthly', email: 'a@b.pt', terms: true, promoCode: 'PLUS20' }),
+    });
+    assert.equal(sub.status, 400);
+    assert.match((await sub.json()).error, /não é válido/);
+  });
+
+  it('recusa código inválido, inativo, expirado, moeda, produto e mínimo', async () => {
+    for (const code of ['NOPE', 'INACTIVE', 'EXPIRED', 'GBPONLY']) {
+      const { res, data } = await apply({ plan: 'annual', code });
+      assert.equal(res.status, 400, code);
+      assert.match(data.error, /não é válido/);
+    }
+    const product = await apply({ plan: 'annual', code: 'MONTHLYONLY' });
+    assert.equal(product.res.status, 400);
+    const min = await apply({ plan: 'annual', code: 'MIN50' });
+    assert.equal(min.res.status, 200);
+  });
+
+  it('descreve a duração repeating e o 100% no anual', async () => {
+    const repeating = await apply({ plan: 'annual', code: 'REPEAT3' });
+    assert.equal(repeating.res.status, 200);
+    assert.equal(repeating.data.duration, 'repeating');
+    assert.equal(repeating.data.durationInMonths, 3);
+    assert.match(repeating.data.durationMessage, /3 meses/);
+    assert.match(repeating.data.durationMessage, /58,80/);
+
+    const full = await apply({ plan: 'annual', code: 'FULL' });
+    assert.equal(full.res.status, 200);
+    assert.equal(full.data.amountDue, 0);
+    assert.equal(full.data.discountAmount, 5880);
   });
 });

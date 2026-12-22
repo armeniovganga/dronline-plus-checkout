@@ -49,8 +49,22 @@
               <li>{{perk_2}}</li>
               <li>{{perk_3}}</li>
             </ul>
-            <hr>
-            <div class="row"><span>{{total_today}}</span><strong id="plan-total"></strong></div>
+          </div>
+          <div id="summary-pay" class="summary__pay">
+            <div id="promo" class="promo" hidden>
+              <label class="field" for="promo-code">{{promo_label}}
+                <div class="promo__row">
+                  <input id="promo-code" type="text" autocomplete="off" spellcheck="false" maxlength="64" placeholder="{{promo_placeholder}}">
+                  <button id="promo-apply" class="btn btn--ghost" type="button">{{promo_apply}}</button>
+                  <button id="promo-remove" class="btn btn--ghost" type="button" hidden>{{promo_remove}}</button>
+                </div>
+              </label>
+              <p id="promo-status" class="promo__status" role="status" hidden></p>
+            </div>
+            <div id="discount-row" class="row discount-row" hidden><span>{{promo_discount}} <span id="discount-code"></span></span><strong id="discount-amount"></strong></div>
+            <div class="row total-row"><span>{{total_today}}</span><strong id="plan-total"></strong></div>
+            <p id="discount-duration" class="muted small" hidden></p>
+            <p id="promo-zero" class="muted small" hidden>{{promo_no_payment}}</p>
             <p class="muted small">{{renews}}</p>
             <a id="change-plan" class="small" href="{{plans_url}}">{{change_plan}}</a>
           </div>

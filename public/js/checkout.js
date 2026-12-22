@@ -3,6 +3,7 @@
   var T = cfg.t || {};
   var params = new URLSearchParams(location.search);
   var plan = Object.hasOwn(cfg.plans, params.get('plan')) ? cfg.plans[params.get('plan')] : null;
+  var promoEnabled = Boolean(plan && plan.promoCodesEnabled);
   var $ = function (s) { return document.querySelector(s); };
   var fmt = function (cents, cur) {
     return new Intl.NumberFormat(cfg.locale || 'en-GB', { style: 'currency', currency: cur.toUpperCase() }).format(cents / 100);
@@ -79,12 +80,17 @@
     buttonHeight: 48,
   });
   expressCheckoutElement.mount('#express-checkout-element');
+  var expressAvailable = false;
   expressCheckoutElement.on('ready', function (event) {
     var available = event && event.availablePaymentMethods;
-    var any = !!available && Object.keys(available).some(function (k) { return available[k]; });
-    $('#express-divider').hidden = !any;
-    $('#express-checkout-element').hidden = !any;
+    expressAvailable = !!available && Object.keys(available).some(function (k) { return available[k]; });
+    syncExpressVisibility();
   });
+  function syncExpressVisibility() {
+    var hide = !expressAvailable || amountDue === 0;
+    $('#express-divider').hidden = hide;
+    $('#express-checkout-element').hidden = hide;
+  }
   // Em Portugal é preciso aceitar os termos antes de pagar (como no Payment Link).
   function termsAccepted() {
     if (!cfg.requireTermsCheckbox || $('#terms').checked) return true;
@@ -107,36 +113,210 @@
   var errorBox = $('#error');
   var pending = null; // reaproveita a subscrição se o pagamento falhar e a pessoa tentar de novo
   var paymentInfoSent = false;
+  var appliedPromo = null;
+  var amountDue = plan.amount;
+  var promoBusy = false;
 
   function showError(msg) { errorBox.textContent = msg; errorBox.hidden = !msg; }
   function setLoading(on) {
     $('#pay').disabled = on;
-    $('#pay').textContent = on ? T.processing : T.pay;
+    $('#pay').textContent = on ? T.processing : (amountDue === 0 ? (T.promo_pay_zero || T.pay) : T.pay);
+  }
+
+  function currentPromoCode() {
+    return appliedPromo && appliedPromo.code ? appliedPromo.code : '';
+  }
+
+  function syncEcommerce() {
+    ecommerce = {
+      currency: plan.currency.toUpperCase(),
+      value: amountDue / 100,
+      items: [DRO.planItem(plan)],
+    };
+    if (appliedPromo && appliedPromo.code) ecommerce.coupon = appliedPromo.code;
+    if (appliedPromo) ecommerce.items[0].discount = (appliedPromo.discountAmount || 0) / 100;
+    ecommerce.items[0].price = amountDue / 100;
+  }
+
+  function renderTotals() {
+    var priceEl = $('#plan-price');
+    if (appliedPromo) {
+      priceEl.innerHTML = '<s></s>';
+      priceEl.firstChild.textContent = fmt(plan.amount, plan.currency);
+      priceEl.appendChild(document.createTextNode(fmt(amountDue, plan.currency)));
+    } else {
+      priceEl.textContent = fmt(plan.amount, plan.currency);
+    }
+    $('#plan-total').textContent = fmt(amountDue, plan.currency);
+    var discountRow = $('#discount-row');
+    var durationEl = $('#discount-duration');
+    if (appliedPromo) {
+      discountRow.hidden = false;
+      $('#discount-code').textContent = '(' + appliedPromo.code + ')';
+      $('#discount-amount').textContent = '−' + fmt(appliedPromo.discountAmount, plan.currency);
+      durationEl.hidden = !appliedPromo.durationMessage;
+      durationEl.textContent = appliedPromo.durationMessage || '';
+    } else {
+      discountRow.hidden = true;
+      durationEl.hidden = true;
+      durationEl.textContent = '';
+    }
+    var zeroNote = $('#promo-zero');
+    if (zeroNote) zeroNote.hidden = amountDue !== 0;
+    if (!($('#pay').disabled && $('#pay').textContent === T.processing)) {
+      $('#pay').textContent = amountDue === 0 ? (T.promo_pay_zero || T.pay) : T.pay;
+    }
+    syncExpressVisibility();
+    syncEcommerce();
+  }
+
+  function syncElementsAmount() {
+    try {
+      if (amountDue > 0) {
+        elements.update({ mode: 'subscription', amount: amountDue, currency: plan.currency });
+      } else {
+        // O Elements não aceita amount 0. Passamos a setup para guardar o método, se o Stripe o pedir.
+        elements.update({ mode: 'setup', currency: plan.currency });
+      }
+    } catch (e) { /* o submit trata o 100% no servidor */ }
+  }
+
+  function setPromoStatus(msg, kind) {
+    var el = $('#promo-status');
+    if (!el) return;
+    el.textContent = msg || '';
+    el.hidden = !msg;
+    el.classList.toggle('is-error', kind === 'error');
+    el.classList.toggle('is-ok', kind === 'ok');
+  }
+
+  function setPromoBusy(on) {
+    promoBusy = on;
+    var apply = $('#promo-apply');
+    var remove = $('#promo-remove');
+    var input = $('#promo-code');
+    if (apply) {
+      apply.disabled = on;
+      apply.textContent = on ? (T.promo_applying || T.promo_apply) : T.promo_apply;
+    }
+    if (remove) remove.disabled = on;
+    if (input) input.disabled = on || Boolean(appliedPromo);
+  }
+
+  async function applyPromo() {
+    if (!promoEnabled || promoBusy) return;
+    var input = $('#promo-code');
+    var code = (input.value || '').trim();
+    if (!code) { setPromoStatus(T.promo_empty, 'error'); return; }
+    setPromoBusy(true);
+    setPromoStatus('', '');
+    try {
+      var res = await fetch('api/promo-codes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ plan: plan.id, code: code, email: ($('#email').value || '').trim() }),
+      });
+      var data = await res.json();
+      if (!res.ok) throw new Error(data.error || T.promo_invalid);
+      appliedPromo = data;
+      amountDue = data.amountDue;
+      pending = null; // o código mudou: nunca reutilizar a subscrição pendente
+      input.value = data.code;
+      $('#promo-apply').hidden = true;
+      $('#promo-remove').hidden = false;
+      var okMsg = T.promo_applied;
+      if (data.firstTimePending) okMsg += ' ' + T.promo_first_time_pending;
+      setPromoStatus(okMsg, 'ok');
+      renderTotals();
+      syncElementsAmount();
+    } catch (err) {
+      setPromoStatus(err && err.message ? err.message : T.promo_invalid, 'error');
+    }
+    setPromoBusy(false);
+  }
+
+  function removePromo() {
+    if (promoBusy) return;
+    appliedPromo = null;
+    amountDue = plan.amount;
+    pending = null;
+    var input = $('#promo-code');
+    if (input) { input.value = ''; input.disabled = false; }
+    $('#promo-apply').hidden = false;
+    $('#promo-remove').hidden = true;
+    setPromoStatus('', '');
+    renderTotals();
+    syncElementsAmount();
+  }
+
+  if (promoEnabled && $('#promo')) {
+    $('#promo').hidden = false;
+    $('#promo-apply').addEventListener('click', applyPromo);
+    $('#promo-remove').addEventListener('click', removePromo);
+    $('#promo-code').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); applyPromo(); }
+    });
   }
 
   // add_payment_info: uma só vez por visita, venha do formulário ou do Express Checkout.
   function trackPaymentInfo() {
     if (paymentInfoSent) return;
+    syncEcommerce();
     DRO.pushEcommerce('add_payment_info', ecommerce, { plan_id: plan.id });
     paymentInfoSent = true;
   }
 
   // Cria Customer + Subscription (com a atribuição UTM/gclid/fbclid) e devolve o client secret.
   async function ensureSubscription(email, name) {
-    if (pending && pending.email === email) return pending;
+    var promoCode = currentPromoCode();
+    if (pending && pending.email === email && (pending.promoCode || '') === promoCode) return pending;
     var res = await fetch('api/subscriptions', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ plan: plan.id, email: email, name: name, attribution: DRO.getAttribution(), terms: cfg.requireTermsCheckbox ? $('#terms').checked : undefined }),
+      body: JSON.stringify({
+        plan: plan.id, email: email, name: name, attribution: DRO.getAttribution(),
+        terms: cfg.requireTermsCheckbox ? $('#terms').checked : undefined,
+        promoCode: promoEnabled ? promoCode : undefined,
+      }),
     });
     var data = await res.json();
     if (!res.ok) throw new Error(data.error || T.error_generic);
-    pending = { email: email, subscriptionId: data.subscriptionId, clientSecret: data.clientSecret };
+    pending = {
+      email: email,
+      promoCode: promoCode,
+      subscriptionId: data.subscriptionId,
+      clientSecret: data.clientSecret,
+      mode: data.mode,
+      complete: data.complete,
+    };
     return pending;
   }
 
   function returnUrl(sub) {
     return new URL('success?subscription_id=' + encodeURIComponent(sub.subscriptionId), location.href).href;
+  }
+
+  async function confirmSubscription(sub, extra) {
+    if (sub.complete || !sub.clientSecret) {
+      location.href = returnUrl(sub);
+      return;
+    }
+    if (sub.mode === 'setup') {
+      var setup = await stripe.confirmSetup({
+        elements: elements,
+        clientSecret: sub.clientSecret,
+        confirmParams: extra,
+      });
+      if (setup.error) throw new Error(setup.error.message);
+      return;
+    }
+    var result = await stripe.confirmPayment({
+      elements: elements,
+      clientSecret: sub.clientSecret,
+      confirmParams: extra,
+    });
+    // Só chega aqui se houver erro; em caso de sucesso o Stripe redireciona para /success.
+    if (result.error) throw new Error(result.error.message);
   }
 
   // Express Checkout (Apple Pay / Google Pay / Link)
@@ -151,13 +331,7 @@
       var submit = await elements.submit();
       if (submit.error) throw new Error(submit.error.message);
       var sub = await ensureSubscription(email, name);
-      var result = await stripe.confirmPayment({
-        elements: elements,
-        clientSecret: sub.clientSecret,
-        confirmParams: { return_url: returnUrl(sub) },
-      });
-      // Só chega aqui se houver erro; em caso de sucesso o Stripe redireciona para /success.
-      if (result.error) throw new Error(result.error.message);
+      await confirmSubscription(sub, { return_url: returnUrl(sub) });
     } catch (err) {
       showError(err && err.message ? err.message : T.error_payment);
       if (event.paymentFailed) event.paymentFailed({ reason: 'fail' });
@@ -176,20 +350,16 @@
     trackPaymentInfo();
 
     try {
-      var submit = await elements.submit();
-      if (submit.error) { showError(submit.error.message); setLoading(false); return; }
+      if (amountDue > 0 || (appliedPromo && amountDue === 0)) {
+        var submit = await elements.submit();
+        if (submit.error) { showError(submit.error.message); setLoading(false); return; }
+      }
 
       var sub = await ensureSubscription(email, name);
-      var result = await stripe.confirmPayment({
-        elements: elements,
-        clientSecret: sub.clientSecret,
-        confirmParams: {
-          return_url: returnUrl(sub),
-          payment_method_data: { billing_details: { email: email, name: name || undefined } },
-        },
+      await confirmSubscription(sub, {
+        return_url: returnUrl(sub),
+        payment_method_data: { billing_details: { email: email, name: name || undefined } },
       });
-      // Só chega aqui se houver erro; em caso de sucesso o Stripe redireciona para /success.
-      if (result.error) showError(result.error.message);
     } catch (err) {
       showError(err && err.message ? err.message : T.error_connection);
     }

@@ -3,7 +3,9 @@ import Stripe from 'stripe';
 import { appendFile, mkdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { COUNTRY, PLANS, LEGACY_PLAN_IDS, PRODUCT_NAME, ATTRIBUTION_KEYS, annualPriceFromEnv, monthlyPriceFromEnv, offeredPlans } from './plans.js';
+import { COUNTRY, PLANS, LEGACY_PLAN_IDS, PRODUCT_NAME, ATTRIBUTION_KEYS, annualPriceFromEnv, monthlyPriceFromEnv, offeredPlans, planAllowsPromoCodes } from './plans.js';
+import { createFixtureStripe, publicPromotion, resolvePromotionCode, sanitizePromoCode } from './promo.js';
+import { createCheckoutSubscription } from './subscription.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const {
@@ -31,6 +33,9 @@ if (!STRIPE_SECRET_KEY || !STRIPE_PUBLISHABLE_KEY) {
 }
 const TEST_MODE = STRIPE_SECRET_KEY.startsWith('sk_test_') || STRIPE_SECRET_KEY.startsWith('rk_test_');
 const stripe = new Stripe(STRIPE_SECRET_KEY, { appInfo: { name: 'dronline-plus-checkout' } });
+// Só em modo de teste, e só com PROMO_FIXTURES=1: valida códigos locais sem chamar o Stripe.
+const PROMO_FIXTURES = TEST_MODE && process.env.PROMO_FIXTURES === '1';
+const promoStripe = PROMO_FIXTURES ? createFixtureStripe() : stripe;
 const MOUNT = '/' + BASE_PATH.replace(/^\/+|\/+$/g, '');
 const DATA_DIR = path.join(__dirname, 'data');
 
@@ -154,6 +159,7 @@ app.get('/config.js', (_req, res) => {
   const plans = Object.fromEntries(Object.values(ACTIVE_PLANS).map((p) => [p.id, {
     id: p.id, name: p.name, description: p.description, amount: p.amount,
     currency: p.currency, intervalLabel: p.intervalLabel,
+    promoCodesEnabled: planAllowsPromoCodes(p),
     ...(p.billingNote ? { billingNote: p.billingNote } : {}),
   }]));
   res.type('application/javascript').set('Cache-Control', 'no-store').send(
@@ -174,43 +180,83 @@ app.get('/config.js', (_req, res) => {
   );
 });
 
+function promoMessages() {
+  return COUNTRY.t;
+}
+
+async function priceIdFor(plan) {
+  if (priceIds[plan.id]) return priceIds[plan.id];
+  try { await ensurePrices(); } catch (err) { console.error('ensurePrices:', err.message); }
+  return priceIds[plan.id] || '';
+}
+
+// Valida um código promocional no Stripe da conta deste país. Não devolve IDs de cupão.
+app.post('/api/promo-codes', async (req, res) => {
+  const { plan: planId, code, email } = req.body ?? {};
+  const plan = has(ACTIVE_PLANS, planId) ? ACTIVE_PLANS[planId] : undefined;
+  if (!plan) return res.status(400).json({ error: COUNTRY.t.error_generic });
+  if (!planAllowsPromoCodes(plan)) return res.status(404).json({ error: 'Not found.' });
+  const priceId = await priceIdFor(plan);
+  if (!priceId && !PROMO_FIXTURES) return res.status(503).json({ error: COUNTRY.t.promo_unavailable });
+  try {
+    const resolved = await resolvePromotionCode(promoStripe, {
+      code,
+      plan,
+      priceId: priceId || `price_fixture_${plan.id}`,
+      email,
+      locale: COUNTRY.locale,
+      messages: promoMessages(),
+    });
+    if (!resolved.ok) return res.status(400).json({ error: resolved.error });
+    res.json(publicPromotion(resolved));
+  } catch (err) {
+    console.error('Erro a validar código promocional:', err.message);
+    res.status(503).json({ error: COUNTRY.t.promo_unavailable });
+  }
+});
+
 // 1) Cria o Customer e a Subscription (incompleta até o pagamento ser confirmado).
 app.post('/api/subscriptions', async (req, res) => {
-  const { plan: planId, email, name, attribution, terms } = req.body ?? {};
+  const { plan: planId, email, name, attribution, terms, promoCode } = req.body ?? {};
   const plan = has(ACTIVE_PLANS, planId) ? ACTIVE_PLANS[planId] : undefined;
   if (!plan) return res.status(400).json({ error: 'Invalid plan.' });
   if (COUNTRY.requireTermsCheckbox && terms !== true) return res.status(400).json({ error: COUNTRY.t.terms_required });
-  if (!priceIds[plan.id]) {
-    try { await ensurePrices(); } catch (err) { console.error('ensurePrices:', err.message); }
-    if (!priceIds[plan.id]) return res.status(503).json({ error: 'Checkout is unavailable right now. Please try again shortly.' });
-  }
+  const priceId = await priceIdFor(plan);
+  if (!priceId) return res.status(503).json({ error: 'Checkout is unavailable right now. Please try again shortly.' });
   if (typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return res.status(400).json({ error: 'Please enter a valid email address.' });
   }
+  const submittedPromo = sanitizePromoCode(promoCode);
+  if (submittedPromo && !planAllowsPromoCodes(plan)) {
+    return res.status(400).json({ error: COUNTRY.t.promo_invalid });
+  }
   const attr = cleanAttribution(attribution);
   try {
-    const customer = await stripe.customers.create({
-      email: email.trim(),
-      name: typeof name === 'string' ? name.trim().slice(0, 200) || undefined : undefined,
-      metadata: { source: 'checkout-plus' },
+    const created = await createCheckoutSubscription({
+      stripe,
+      plan,
+      priceId,
+      email,
+      name,
+      attribution: attr,
+      termsAcceptedAt: COUNTRY.requireTermsCheckbox ? new Date().toISOString() : '',
+      promoCode: planAllowsPromoCodes(plan) ? submittedPromo : '',
+      promoEnabled: planAllowsPromoCodes(plan),
+      paymentMethods: METHODS,
+      automaticTax: STRIPE_AUTOMATIC_TAX === 'true',
+      country: COUNTRY.code,
+      locale: COUNTRY.locale,
+      messages: promoMessages(),
+      fixturesStripe: PROMO_FIXTURES ? promoStripe : null,
     });
-    const subscription = await stripe.subscriptions.create({
-      customer: customer.id,
-      items: [{ price: priceIds[plan.id] }],
-      payment_behavior: 'default_incomplete',
-      // Mesmos métodos que o checkout de produção do Stripe UK: cartão (inclui Apple Pay / Google Pay) e Link.
-      payment_settings: { payment_method_types: METHODS, save_default_payment_method: 'on_subscription' },
-      ...(STRIPE_AUTOMATIC_TAX === 'true' ? { automatic_tax: { enabled: true } } : {}),
-      metadata: {
-        plan: plan.id, country: COUNTRY.code, source: 'checkout-plus', ...attr,
-        ...(COUNTRY.requireTermsCheckbox ? { terms_accepted_at: new Date().toISOString() } : {}),
-      },
-      expand: ['latest_invoice.confirmation_secret'],
+    res.json({
+      subscriptionId: created.subscriptionId,
+      clientSecret: created.clientSecret,
+      mode: created.mode,
+      complete: created.complete,
     });
-    const clientSecret = subscription.latest_invoice?.confirmation_secret?.client_secret;
-    if (!clientSecret) throw new Error('Subscrição sem confirmation_secret');
-    res.json({ subscriptionId: subscription.id, clientSecret });
   } catch (err) {
+    if (err?.statusCode === 400) return res.status(400).json({ error: err.message });
     console.error('Erro a criar subscrição:', err.message);
     res.status(500).json({ error: 'We couldn\'t start the payment. Please try again.' });
   }
