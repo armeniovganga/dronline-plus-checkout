@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { countryConfig } from '../countries.js';
-import { annualPriceFromEnv, monthlyPriceFromEnv, offeredPlans, planAllowsPromoCodes, planIsOffered } from '../plans.js';
+import { annualPriceFromEnv, monthlyPriceFromEnv, offeredPlans, planAllowsPromoCodes, planAllowsUpgradeCredit, planIsOffered } from '../plans.js';
 
 const uk = countryConfig('uk');
 const ie = countryConfig('ie');
@@ -20,7 +20,7 @@ function ecommerce(plan) {
   };
 }
 
-describe('planos UK inalterados', () => {
+describe('planos UK', () => {
   it('mantém anual e mensal, métodos e textos', () => {
     assert.equal(uk.plans.annual.amount, 14900);
     assert.equal(uk.plans.annual.currency, 'gbp');
@@ -36,6 +36,10 @@ describe('planos UK inalterados', () => {
     assert.equal(planAllowsPromoCodes(uk.plans.monthly), false);
     assert.equal(planAllowsPromoCodes(ie.plans.annual), true);
     assert.equal(planAllowsPromoCodes(ie.plans.monthly), false);
+    assert.equal(uk.plans.annual.upgradeCreditEnabled, true);
+    assert.equal(uk.plans.monthly.upgradeCreditEnabled, undefined);
+    assert.equal(planAllowsUpgradeCredit(uk.plans.annual, { UPGRADE_TOKEN_SECRET: 'x' }), true);
+    assert.equal(planAllowsUpgradeCredit(uk.plans.monthly, { UPGRADE_TOKEN_SECRET: 'x' }), false);
     assert.equal(uk.t.promo_label, 'Promotion code');
     assert.equal(uk.t.promo_apply, 'Apply');
     assert.equal(uk.t.promo_remove, 'Remove');
@@ -69,7 +73,12 @@ describe('plano mensal da Irlanda', () => {
     assert.equal(ie.t.perk_1, 'Unlimited appointments with your GP (subject to availability and fair use)');
     assert.equal(planAllowsPromoCodes(ie.plans.annual), true);
     assert.equal(planAllowsPromoCodes(ie.plans.monthly), false);
+    assert.equal(ie.plans.annual.upgradeCreditEnabled, true);
+    assert.equal(ie.plans.monthly.upgradeCreditEnabled, undefined);
+    assert.equal(planAllowsUpgradeCredit(ie.plans.annual, { UPGRADE_TOKEN_SECRET: 'x' }), true);
+    assert.equal(planAllowsUpgradeCredit(ie.plans.monthly, { UPGRADE_TOKEN_SECRET: 'x' }), false);
     assert.equal(ie.t.promo_label, 'Promotion code');
+    assert.equal(ie.t.upgrade_credit, 'Consultation credit');
     assert.equal(ie.t.promo_apply, 'Apply');
     assert.equal(ie.t.promo_remove, 'Remove');
   });
@@ -111,6 +120,12 @@ describe('plano mensal de Portugal', () => {
     assert.equal(pt.requireTermsCheckbox, true);
     assert.equal(planAllowsPromoCodes(pt.plans.annual), true);
     assert.equal(planAllowsPromoCodes(pt.plans.monthly), false);
+    assert.equal(pt.plans.annual.upgradeCreditEnabled, true);
+    assert.equal(pt.plans.monthly.upgradeCreditEnabled, undefined);
+    assert.equal(planAllowsUpgradeCredit(pt.plans.annual, {}), false);
+    assert.equal(planAllowsUpgradeCredit(pt.plans.annual, { UPGRADE_TOKEN_SECRET: 'x' }), true);
+    assert.equal(planAllowsUpgradeCredit(uk.plans.annual, { UPGRADE_TOKEN_SECRET: 'x' }), true);
+    assert.equal(planAllowsUpgradeCredit(ie.plans.annual, { UPGRADE_TOKEN_SECRET: 'x' }), true);
     assert.equal(pt.t.promo_label, 'Código promocional');
     assert.equal(pt.t.promo_apply, 'Aplicar');
     assert.equal(pt.t.promo_remove, 'Remover');
@@ -149,19 +164,26 @@ describe('contrato do dataLayer no browser', () => {
     assert.match(checkoutJs, /plan\.billingNote/);
     assert.match(checkoutJs, /ecommerce\.coupon = appliedPromo\.code/);
     assert.match(checkoutJs, /value: amountDue \/ 100/);
-    assert.match(checkoutJs, /pending\.email === email && \(pending\.promoCode \|\| ''\) === promoCode/);
+    assert.match(checkoutJs, /pending\.email === email && \(pending\.promoCode \|\| ''\) === promoCode && \(pending\.upgradeToken \|\| ''\) === upgradeToken/);
     assert.match(checkoutJs, /elements\.update\(/);
     assert.match(checkoutJs, /sub\.complete \|\| !sub\.clientSecret/);
     assert.match(checkoutJs, /stripe\.confirmSetup/);
     assert.match(checkoutJs, /plan\.promoCodesEnabled/);
-    assert.match(checkoutJs, /promoCode: promoEnabled \? promoCode : undefined/);
+    assert.match(checkoutJs, /plan\.upgradeCreditEnabled/);
+    assert.match(checkoutJs, /DRO\.upgradeToken/);
+    // O token sai do URL antes de o GTM carregar.
+    assert.ok(trackingJs.indexOf("searchParams.delete('upgrade')") > -1);
+    assert.ok(trackingJs.indexOf("searchParams.delete('upgrade')") < trackingJs.indexOf('googletagmanager.com'));
+    assert.match(checkoutJs, /api\/upgrade-credit/);
+    assert.match(checkoutJs, /upgradeToken: appliedUpgrade \? urlUpgradeToken : undefined/);
+    assert.match(checkoutJs, /promoCode: promoEnabled && !appliedUpgrade \? promoCode : undefined/);
   });
 
   it('pré-preenche e aplica o código promocional vindo do URL', () => {
     assert.match(checkoutJs, /PROMO_URL_PARAMS = \['promo', 'prefilled_promo_code', 'coupon'\]/);
     assert.match(checkoutJs, /urlPromoCode = promoEnabled \? promoCodeFromUrl\(params\) : ''/);
     assert.match(checkoutJs, /\$\('#promo-code'\)\.value = urlPromoCode/);
-    assert.match(checkoutJs, /applyPromo\(\)\.finally/);
+    assert.match(checkoutJs, /applyPromo\(\)\.finally\(finishBoot\)/);
     assert.match(checkoutJs, /promoBootPending/);
     assert.match(checkoutJs, /promoBootPending \|\| promoBusy/);
     assert.match(checkoutJs, /DRO\.attributionQuery\(\)\.forEach/);

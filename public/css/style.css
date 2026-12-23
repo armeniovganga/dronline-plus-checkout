@@ -136,6 +136,9 @@ details p{margin:.6rem 0 0}
 .promo__status{margin:.2rem 0 0;font-size:.85rem}
 .promo__status.is-error{color:#ffb4ab}
 .promo__status.is-ok{color:var(--mint)}
+.upgrade__status{margin:0 0 .55rem;font-size:.85rem}
+.upgrade__status.is-error{color:#ffb4ab}
+.upgrade__status.is-ok{color:var(--mint)}
 .summary .promo input{background:var(--navy-2);color:#fff;border:1px solid var(--navy-line)}
 .summary .promo input::placeholder{color:oklch(0.72 0.02 255)}
 .summary .promo input:focus{outline:2px solid var(--mint);outline-offset:1px;border-color:transparent}

@@ -26,6 +26,8 @@ const UK = {
       intervalLabel: 'year',
       // Códigos promocionais: ligar por plano quando a conta Stripe do país tiver Promotion Codes.
       promoCodesEnabled: true,
+      // Crédito automático da consulta (?upgrade=). Só vale com UPGRADE_TOKEN_SECRET no .env.
+      upgradeCreditEnabled: true,
     },
     monthly: {
       id: 'monthly',
@@ -103,6 +105,14 @@ const UK = {
     promo_first_time_pending: 'This code is for first-time customers. We will confirm it when you enter your email.',
     promo_pay_zero: 'Subscribe',
     promo_no_payment: 'No payment is due today. We will still save a payment method for renewal if needed.',
+    upgrade_credit: 'Consultation credit',
+    upgrade_applied: 'Consultation credit applied.',
+    upgrade_invalid: 'This consultation credit link is not valid. You can continue at the normal price.',
+    upgrade_expired: 'This consultation credit has expired. You can continue at the normal price.',
+    upgrade_used: 'This consultation credit has already been used. You can continue at the normal price.',
+    upgrade_refunded: 'This consultation payment was refunded, so the credit does not apply. You can continue at the normal price.',
+    upgrade_unavailable: 'Consultation credit is not available right now. You can continue at the normal price.',
+    upgrade_no_stack: 'The consultation credit cannot be combined with a promotion code.',
   },
 };
 
@@ -130,6 +140,8 @@ const IE = {
       intervalLabel: 'year',
       // Códigos promocionais: ligar por plano quando a conta Stripe do país tiver Promotion Codes.
       promoCodesEnabled: true,
+      // Crédito automático da consulta (?upgrade=). Só vale com UPGRADE_TOKEN_SECRET no .env.
+      upgradeCreditEnabled: true,
     },
     // Só fica disponível com STRIPE_PRICE_MONTHLY (ou STRIPE_PRICE_MENSAL) nesta instância.
     // Sem o price id, /checkout?plan=monthly continua a ir para a página Plus.
@@ -179,6 +191,8 @@ const PT = {
       intervalLabel: 'ano',
       // Códigos promocionais: ligar por plano quando a conta Stripe do país tiver Promotion Codes.
       promoCodesEnabled: true,
+      // Crédito automático da consulta (?upgrade=). Só vale com UPGRADE_TOKEN_SECRET no .env.
+      upgradeCreditEnabled: true,
     },
     // 4,90 € por mês, cobrados todos os meses. Não é o equivalente mensal do plano anual
     // (58,80 € por ano, pagos de uma vez). Sem STRIPE_PRICE_MONTHLY, a rota redireciona.
@@ -260,6 +274,14 @@ const PT = {
     promo_first_time_pending: 'Este código é só para a primeira compra. Confirmamos quando indicar o email.',
     promo_pay_zero: 'Subscrever',
     promo_no_payment: 'Não há valor a pagar hoje. Se for necessário, guardamos um método de pagamento para a renovação.',
+    upgrade_credit: 'Crédito da consulta',
+    upgrade_applied: 'Crédito da consulta aplicado.',
+    upgrade_invalid: 'Este link de crédito da consulta não é válido. Pode continuar com o preço normal.',
+    upgrade_expired: 'Este crédito da consulta expirou. Pode continuar com o preço normal.',
+    upgrade_used: 'Este crédito da consulta já foi utilizado. Pode continuar com o preço normal.',
+    upgrade_refunded: 'Este pagamento da consulta foi reembolsado, por isso o crédito não se aplica. Pode continuar com o preço normal.',
+    upgrade_unavailable: 'O crédito da consulta não está disponível neste momento. Pode continuar com o preço normal.',
+    upgrade_no_stack: 'O crédito da consulta não pode ser combinado com um código promocional.',
   },
 };
 

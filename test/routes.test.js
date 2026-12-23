@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-let portCursor = 21000 + (process.pid % 200) * 20;
+let portCursor = 21000 + (process.pid % 200) * 30;
 
 const baseEnv = {
   STRIPE_SECRET_KEY: 'sk_test_dummy',
@@ -100,6 +100,7 @@ describe('Portugal sem STRIPE_PRICE_MONTHLY', () => {
     assert.equal(cfg.locale, 'pt-PT');
     assert.equal(cfg.requireTermsCheckbox, true);
     assert.equal(cfg.plans.annual.promoCodesEnabled, true);
+    assert.equal(cfg.plans.annual.upgradeCreditEnabled, false);
     assert.deepEqual(cfg.paymentMethods, ['card', 'link', 'klarna', 'paypal']);
     assert.match(html, /id="promo"/);
     assert.match(html, /Código promocional/);
@@ -175,6 +176,7 @@ describe('Irlanda sem e com price mensal', () => {
     assert.equal(cfg.plans.annual.amount, 15000);
     assert.equal(cfg.requireTermsCheckbox, false);
     assert.equal(cfg.plans.annual.promoCodesEnabled, true);
+    assert.equal(cfg.plans.annual.upgradeCreditEnabled, false);
     const iePromoUrl = await fetch(off.base + '/checkout?plan=annual&promo=UPGRADEPLUS75&utm_source=phonecall');
     assert.equal(iePromoUrl.status, 200);
     const ieHtml = await iePromoUrl.text();
@@ -202,6 +204,7 @@ describe('Irlanda sem e com price mensal', () => {
     assert.equal(cfg.plans.annual.billingNote, undefined);
     assert.equal(cfg.plans.annual.promoCodesEnabled, true);
     assert.equal(cfg.plans.monthly.promoCodesEnabled, false);
+    assert.equal(cfg.plans.annual.upgradeCreditEnabled, false);
   });
 });
 
@@ -225,6 +228,8 @@ describe('Reino Unido', () => {
     assert.equal(cfg.locale, 'en-GB');
     assert.equal(cfg.plans.annual.promoCodesEnabled, true);
     assert.equal(cfg.plans.monthly.promoCodesEnabled, false);
+    assert.equal(cfg.plans.annual.upgradeCreditEnabled, false);
+    assert.equal(cfg.plans.monthly.upgradeCreditEnabled, false);
     const ukPromoUrl = await fetch(server.base + '/checkout?plan=annual&utm_source=phonecall&promo=UPGRADEPLUS59');
     assert.equal(ukPromoUrl.status, 200);
     const ukHtml = await ukPromoUrl.text();
@@ -361,6 +366,7 @@ describe('Irlanda códigos promocionais (fixtures, sem Stripe live)', () => {
     const cfg = await configOf(server.base);
     assert.equal(cfg.plans.monthly.promoCodesEnabled, false);
     assert.equal(cfg.plans.annual.promoCodesEnabled, true);
+    assert.equal(cfg.plans.annual.upgradeCreditEnabled, false);
 
     const promo = await apply({ plan: 'monthly', code: 'PLUS20' });
     assert.equal(promo.res.status, 404);
@@ -427,6 +433,7 @@ describe('Reino Unido códigos promocionais (fixtures, sem Stripe live)', () => 
     const cfg = await configOf(server.base);
     assert.equal(cfg.plans.monthly.promoCodesEnabled, false);
     assert.equal(cfg.plans.annual.promoCodesEnabled, true);
+    assert.equal(cfg.plans.annual.upgradeCreditEnabled, false);
 
     const promo = await apply({ plan: 'monthly', code: 'PLUS20' });
     assert.equal(promo.res.status, 404);
@@ -453,5 +460,292 @@ describe('Reino Unido códigos promocionais (fixtures, sem Stripe live)', () => 
     assert.equal(full.res.status, 200);
     assert.equal(full.data.amountDue, 0);
     assert.equal(full.data.discountAmount, 14900);
+  });
+});
+
+describe('Portugal crédito da consulta (fixtures, sem Stripe live)', () => {
+  const secret = 'route-upgrade-secret';
+  const server = app({
+    COUNTRY: 'pt',
+    STRIPE_PRICE_MONTHLY: 'price_pt_monthly_dummy',
+    PROMO_FIXTURES: '1',
+    UPGRADE_FIXTURES: '1',
+    UPGRADE_TOKEN_SECRET: secret,
+  });
+
+  async function tokenFor(pi) {
+    const { signUpgradeToken } = await import('../upgrade.js');
+    return signUpgradeToken(pi, secret);
+  }
+
+  async function preview(body) {
+    const res = await fetch(server.base + '/api/upgrade-credit', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    return { res, data: await res.json() };
+  }
+
+  it('liga a flag só no anual e serve o checkout com upgrade no URL', async () => {
+    const cfg = await configOf(server.base);
+    assert.equal(cfg.plans.annual.upgradeCreditEnabled, true);
+    assert.equal(cfg.plans.monthly.upgradeCreditEnabled, false);
+    const token = await tokenFor('pi_upgrade_ok_3900');
+    const page = await fetch(server.base + '/checkout?plan=annual&utm_source=phonecall&upgrade=' + encodeURIComponent(token));
+    assert.equal(page.status, 200);
+    const html = await page.text();
+    assert.match(html, /id="upgrade-row"/);
+    assert.match(html, /Crédito da consulta/);
+    assert.match(html, /id="promo"/);
+    const promoStill = await fetch(server.base + '/checkout?plan=annual&utm_source=phonecall&promo=UPGRADEPLUS39');
+    assert.equal(promoStill.status, 200);
+  });
+
+  it('pré-visualiza um token válido, aceita consulta antiga e recusa adulterado, reembolsado e já usado', async () => {
+    const ok = await preview({ plan: 'annual', token: await tokenFor('pi_upgrade_ok_3900') });
+    assert.equal(ok.res.status, 200);
+    assert.equal(ok.data.amountDue, 1980);
+    assert.equal(ok.data.discountAmount, 3900);
+    assert.equal(ok.data.paymentIntentId, undefined);
+
+    const tampered = await preview({ plan: 'annual', token: (await tokenFor('pi_upgrade_ok_3900')) + 'x' });
+    assert.equal(tampered.res.status, 400);
+
+    const older = await preview({ plan: 'annual', token: await tokenFor('pi_upgrade_expired') });
+    assert.equal(older.res.status, 200);
+    assert.equal(older.data.discountAmount, 3900);
+    assert.equal(older.data.amountDue, 1980);
+
+    const refunded = await preview({ plan: 'annual', token: await tokenFor('pi_upgrade_refunded') });
+    assert.equal(refunded.res.status, 400);
+    assert.match(refunded.data.error, /reembolsado/);
+
+    const used = await preview({ plan: 'annual', token: await tokenFor('pi_upgrade_redeemed') });
+    assert.equal(used.res.status, 400);
+    assert.match(used.data.error, /já foi utilizado/);
+  });
+
+  it('limita ao preço do plano e trata o mínimo cobrável', async () => {
+    const above = await preview({ plan: 'annual', token: await tokenFor('pi_upgrade_above') });
+    assert.equal(above.res.status, 200);
+    assert.equal(above.data.amountDue, 0);
+    assert.equal(above.data.discountAmount, 5880);
+
+    const min = await preview({ plan: 'annual', token: await tokenFor('pi_upgrade_min') });
+    assert.equal(min.res.status, 200);
+    assert.equal(min.data.amountDue, 0);
+    assert.equal(min.data.waivedRemainder, 40);
+  });
+
+  it('não acumula com código promocional e recusa o mensal', async () => {
+    const token = await tokenFor('pi_upgrade_ok_3900');
+    const stacked = await fetch(server.base + '/api/subscriptions', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        plan: 'annual', email: 'a@b.pt', terms: true, promoCode: 'PLUS20', upgradeToken: token,
+      }),
+    });
+    assert.equal(stacked.status, 400);
+    assert.match((await stacked.json()).error, /não pode ser combinado/);
+
+    const monthly = await preview({ plan: 'monthly', token });
+    assert.equal(monthly.res.status, 404);
+
+    const created = await fetch(server.base + '/api/subscriptions', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ plan: 'annual', email: 'a@b.pt', terms: true, upgradeToken: token }),
+    });
+    assert.equal(created.status, 200);
+    const body = await created.json();
+    assert.equal(body.subscriptionId.startsWith('sub_upgrade_'), true);
+  });
+});
+
+describe('crédito da consulta desligado sem segredo', () => {
+  const pt = app({ COUNTRY: 'pt', UPGRADE_FIXTURES: '1' });
+  const uk = app({ COUNTRY: 'uk', UPGRADE_FIXTURES: '1' });
+  const ie = app({ COUNTRY: 'ie', UPGRADE_FIXTURES: '1' });
+
+  it('sem UPGRADE_TOKEN_SECRET o anual continua com ?promo= e a API devolve 404', async () => {
+    for (const server of [pt, uk, ie]) {
+      await server.ready;
+      const cfg = await configOf(server.base);
+      assert.equal(cfg.plans.annual.upgradeCreditEnabled, false);
+      assert.equal(cfg.plans.annual.promoCodesEnabled, true);
+      const preview = await fetch(server.base + '/api/upgrade-credit', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ plan: 'annual', token: 'v1.abc.def' }),
+      });
+      assert.equal(preview.status, 404);
+      const page = await fetch(server.base + '/checkout?plan=annual&promo=UPGRADEPLUS39');
+      assert.equal(page.status, 200);
+    }
+  });
+});
+
+describe('Irlanda crédito da consulta (fixtures, sem Stripe live)', () => {
+  const secret = 'route-upgrade-secret-ie';
+  const server = app({
+    COUNTRY: 'ie',
+    STRIPE_PRICE_MONTHLY: 'price_ie_monthly_dummy',
+    PROMO_FIXTURES: '1',
+    UPGRADE_FIXTURES: '1',
+    UPGRADE_TOKEN_SECRET: secret,
+  });
+
+  async function tokenFor(pi) {
+    const { signUpgradeToken } = await import('../upgrade.js');
+    return signUpgradeToken(pi, secret);
+  }
+
+  async function preview(body) {
+    const res = await fetch(server.base + '/api/upgrade-credit', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    return { res, data: await res.json() };
+  }
+
+  it('liga a flag só no anual e serve o checkout com upgrade no URL', async () => {
+    const cfg = await configOf(server.base);
+    assert.equal(cfg.plans.annual.upgradeCreditEnabled, true);
+    assert.equal(cfg.plans.monthly.upgradeCreditEnabled, false);
+    assert.equal(cfg.plans.annual.promoCodesEnabled, true);
+    const token = await tokenFor('pi_upgrade_ok_3900');
+    const page = await fetch(server.base + '/checkout?plan=annual&utm_source=phonecall&upgrade=' + encodeURIComponent(token));
+    assert.equal(page.status, 200);
+    const html = await page.text();
+    assert.match(html, /id="upgrade-row"/);
+    assert.match(html, /Consultation credit/);
+    assert.match(html, /id="promo"/);
+  });
+
+  it('pré-visualiza o crédito em EUR, aceita consulta antiga e recusa token adulterado e moeda GBP', async () => {
+    const ok = await preview({ plan: 'annual', token: await tokenFor('pi_upgrade_ok_3900') });
+    assert.equal(ok.res.status, 200);
+    assert.equal(ok.data.amountDue, 11100);
+    assert.equal(ok.data.discountAmount, 3900);
+    assert.match(ok.data.durationMessage, /first payment only/);
+    assert.match(ok.data.durationMessage, /€150/);
+
+    const tampered = await preview({ plan: 'annual', token: (await tokenFor('pi_upgrade_ok_3900')) + 'x' });
+    assert.equal(tampered.res.status, 400);
+
+    const older = await preview({ plan: 'annual', token: await tokenFor('pi_upgrade_expired') });
+    assert.equal(older.res.status, 200);
+    assert.equal(older.data.discountAmount, 3900);
+    assert.equal(older.data.amountDue, 11100);
+
+    const gbp = await preview({ plan: 'annual', token: await tokenFor('pi_upgrade_gbp_ok_3900') });
+    assert.equal(gbp.res.status, 400);
+  });
+
+  it('limita ao preço do plano, trata o mínimo cobrável e recusa o mensal', async () => {
+    const above = await preview({ plan: 'annual', token: await tokenFor('pi_upgrade_ie_above') });
+    assert.equal(above.res.status, 200);
+    assert.equal(above.data.amountDue, 0);
+    assert.equal(above.data.discountAmount, 15000);
+
+    const min = await preview({ plan: 'annual', token: await tokenFor('pi_upgrade_ie_min') });
+    assert.equal(min.res.status, 200);
+    assert.equal(min.data.amountDue, 0);
+    assert.equal(min.data.waivedRemainder, 40);
+
+    const monthly = await preview({ plan: 'monthly', token: await tokenFor('pi_upgrade_ok_3900') });
+    assert.equal(monthly.res.status, 404);
+
+    const created = await fetch(server.base + '/api/subscriptions', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ plan: 'annual', email: 'a@b.ie', upgradeToken: await tokenFor('pi_upgrade_ok_3900') }),
+    });
+    assert.equal(created.status, 200);
+    assert.equal((await created.json()).subscriptionId.startsWith('sub_upgrade_'), true);
+  });
+});
+
+describe('Reino Unido crédito da consulta (fixtures, sem Stripe live)', () => {
+  const secret = 'route-upgrade-secret-uk';
+  const server = app({
+    COUNTRY: 'uk',
+    STRIPE_PRICE_MONTHLY: 'price_uk_monthly_dummy',
+    PROMO_FIXTURES: '1',
+    UPGRADE_FIXTURES: '1',
+    UPGRADE_TOKEN_SECRET: secret,
+  });
+
+  async function tokenFor(pi) {
+    const { signUpgradeToken } = await import('../upgrade.js');
+    return signUpgradeToken(pi, secret);
+  }
+
+  async function preview(body) {
+    const res = await fetch(server.base + '/api/upgrade-credit', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    return { res, data: await res.json() };
+  }
+
+  it('liga a flag só no anual e serve o checkout com upgrade no URL', async () => {
+    const cfg = await configOf(server.base);
+    assert.equal(cfg.plans.annual.upgradeCreditEnabled, true);
+    assert.equal(cfg.plans.monthly.upgradeCreditEnabled, false);
+    assert.equal(cfg.plans.annual.promoCodesEnabled, true);
+    const token = await tokenFor('pi_upgrade_gbp_ok_3900');
+    const page = await fetch(server.base + '/checkout?plan=annual&utm_source=phonecall&upgrade=' + encodeURIComponent(token));
+    assert.equal(page.status, 200);
+    const html = await page.text();
+    assert.match(html, /id="upgrade-row"/);
+    assert.match(html, /Consultation credit/);
+    assert.match(html, /id="promo"/);
+  });
+
+  it('pré-visualiza o crédito em GBP, aceita consulta antiga e recusa token adulterado e moeda EUR', async () => {
+    const ok = await preview({ plan: 'annual', token: await tokenFor('pi_upgrade_gbp_ok_3900') });
+    assert.equal(ok.res.status, 200);
+    assert.equal(ok.data.amountDue, 11000);
+    assert.equal(ok.data.discountAmount, 3900);
+    assert.match(ok.data.durationMessage, /first payment only/);
+    assert.match(ok.data.durationMessage, /£149/);
+
+    const tampered = await preview({ plan: 'annual', token: (await tokenFor('pi_upgrade_gbp_ok_3900')) + 'x' });
+    assert.equal(tampered.res.status, 400);
+
+    const older = await preview({ plan: 'annual', token: await tokenFor('pi_upgrade_gbp_expired') });
+    assert.equal(older.res.status, 200);
+    assert.equal(older.data.discountAmount, 3900);
+    assert.equal(older.data.amountDue, 11000);
+
+    const eur = await preview({ plan: 'annual', token: await tokenFor('pi_upgrade_ok_3900') });
+    assert.equal(eur.res.status, 400);
+  });
+
+  it('limita ao preço do plano, trata o mínimo cobrável e recusa o mensal', async () => {
+    const above = await preview({ plan: 'annual', token: await tokenFor('pi_upgrade_gbp_above') });
+    assert.equal(above.res.status, 200);
+    assert.equal(above.data.amountDue, 0);
+    assert.equal(above.data.discountAmount, 14900);
+
+    const min = await preview({ plan: 'annual', token: await tokenFor('pi_upgrade_gbp_min') });
+    assert.equal(min.res.status, 200);
+    assert.equal(min.data.amountDue, 0);
+    assert.equal(min.data.waivedRemainder, 20);
+
+    const monthly = await preview({ plan: 'monthly', token: await tokenFor('pi_upgrade_gbp_ok_3900') });
+    assert.equal(monthly.res.status, 404);
+
+    const created = await fetch(server.base + '/api/subscriptions', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ plan: 'annual', email: 'a@b.uk', upgradeToken: await tokenFor('pi_upgrade_gbp_ok_3900') }),
+    });
+    assert.equal(created.status, 200);
+    assert.equal((await created.json()).subscriptionId.startsWith('sub_upgrade_'), true);
   });
 });

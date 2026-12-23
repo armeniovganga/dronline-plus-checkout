@@ -3,9 +3,20 @@ import Stripe from 'stripe';
 import { appendFile, mkdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { COUNTRY, PLANS, LEGACY_PLAN_IDS, PRODUCT_NAME, ATTRIBUTION_KEYS, annualPriceFromEnv, monthlyPriceFromEnv, offeredPlans, planAllowsPromoCodes } from './plans.js';
+import { COUNTRY, PLANS, LEGACY_PLAN_IDS, PRODUCT_NAME, ATTRIBUTION_KEYS, annualPriceFromEnv, monthlyPriceFromEnv, offeredPlans, planAllowsPromoCodes, planAllowsUpgradeCredit } from './plans.js';
 import { createFixtureStripe, publicPromotion, resolvePromotionCode, sanitizePromoCode } from './promo.js';
 import { createCheckoutSubscription } from './subscription.js';
+import {
+  createRedemptionStore,
+  createUpgradeFixtureStripe,
+  markPaymentIntentUpgrade,
+  publicUpgradeCredit,
+  redeemUpgradeCredit,
+  resolveUpgradeCredit,
+  sanitizeUpgradeToken,
+  upgradeFixturesEnabled,
+  upgradeSecretFromEnv,
+} from './upgrade.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const {
@@ -22,6 +33,7 @@ const {
   ALLOW_INDEXING = '',
   PORT = 3000,
   HOST, // ex.: 127.0.0.1 quando corre atrás de um proxy no mesmo servidor
+  UPGRADE_TOKEN_SECRET = '',
 } = process.env;
 
 const PLANS_PAGE = PLANS_URL || COUNTRY.plansUrl;
@@ -36,8 +48,22 @@ const stripe = new Stripe(STRIPE_SECRET_KEY, { appInfo: { name: 'dronline-plus-c
 // Só em modo de teste, e só com PROMO_FIXTURES=1: valida códigos locais sem chamar o Stripe.
 const PROMO_FIXTURES = TEST_MODE && process.env.PROMO_FIXTURES === '1';
 const promoStripe = PROMO_FIXTURES ? createFixtureStripe() : stripe;
+const UPGRADE_SECRET = upgradeSecretFromEnv({ UPGRADE_TOKEN_SECRET });
+const UPGRADE_FIXTURES = upgradeFixturesEnabled(process.env, TEST_MODE);
 const MOUNT = '/' + BASE_PATH.replace(/^\/+|\/+$/g, '');
 const DATA_DIR = path.join(__dirname, 'data');
+const upgradeStore = createRedemptionStore({
+  filePath: path.join(DATA_DIR, 'upgrade-redemptions.json'),
+  memoryOnly: UPGRADE_FIXTURES,
+  seed: UPGRADE_FIXTURES ? { pi_upgrade_redeemed: { status: 'redeemed', subscriptionId: 'sub_fixture_used', at: new Date().toISOString() } } : {},
+});
+const upgradeStripe = UPGRADE_FIXTURES ? createUpgradeFixtureStripe({
+  store: upgradeStore,
+  planAmount: PLANS.annual.amount,
+}) : stripe;
+function upgradeEnabledFor(plan) {
+  return planAllowsUpgradeCredit(plan, { UPGRADE_TOKEN_SECRET: UPGRADE_SECRET });
+}
 
 // ---------------------------------------------------------------------------
 // Preços: encontra-os pelo lookup_key; em test mode cria-os se não existirem.
@@ -137,6 +163,10 @@ app.post('/webhooks/stripe', express.raw({ type: 'application/json' }), async (r
           value: inv.amount_paid / 100, currency: inv.currency.toUpperCase(),
           plan: meta.plan, attribution: cleanAttribution(meta),
         });
+        if (meta.upgrade_credit === '1' && meta.upgrade_payment_intent) {
+          await redeemUpgradeCredit(upgradeStore, meta.upgrade_payment_intent, subId);
+          await markPaymentIntentUpgrade(upgradeStripe, meta.upgrade_payment_intent, 'redeemed', subId);
+        }
         // Próximo passo possível: enviar aqui a conversão pelo servidor
         // (GA4 Measurement Protocol / Meta Conversions API), com o mesmo transaction_id
         // como event_id, para deduplicar com o evento do browser.
@@ -160,6 +190,7 @@ app.get('/config.js', (_req, res) => {
     id: p.id, name: p.name, description: p.description, amount: p.amount,
     currency: p.currency, intervalLabel: p.intervalLabel,
     promoCodesEnabled: planAllowsPromoCodes(p),
+    upgradeCreditEnabled: upgradeEnabledFor(p),
     ...(p.billingNote ? { billingNote: p.billingNote } : {}),
   }]));
   res.type('application/javascript').set('Cache-Control', 'no-store').send(
@@ -215,27 +246,58 @@ app.post('/api/promo-codes', async (req, res) => {
   }
 });
 
+// Pré-visualização do crédito da consulta. O browser só envia o token; o montante sai do PaymentIntent.
+app.post('/api/upgrade-credit', async (req, res) => {
+  const { plan: planId, token } = req.body ?? {};
+  const plan = has(ACTIVE_PLANS, planId) ? ACTIVE_PLANS[planId] : undefined;
+  if (!plan) return res.status(400).json({ error: COUNTRY.t.error_generic });
+  if (!upgradeEnabledFor(plan)) return res.status(404).json({ error: 'Not found.' });
+  try {
+    const resolved = await resolveUpgradeCredit(upgradeStripe, {
+      token: sanitizeUpgradeToken(token),
+      secret: UPGRADE_SECRET,
+      plan,
+      locale: COUNTRY.locale,
+      messages: COUNTRY.t,
+      store: upgradeStore,
+    });
+    if (!resolved.ok) return res.status(400).json({ error: resolved.error, code: resolved.code });
+    res.json(publicUpgradeCredit(resolved));
+  } catch (err) {
+    console.error('Erro a validar crédito da consulta:', err.message);
+    res.status(503).json({ error: COUNTRY.t.upgrade_unavailable });
+  }
+});
+
 // 1) Cria o Customer e a Subscription (incompleta até o pagamento ser confirmado).
 app.post('/api/subscriptions', async (req, res) => {
-  const { plan: planId, email, name, attribution, terms, promoCode } = req.body ?? {};
+  const { plan: planId, email, name, attribution, terms, promoCode, upgradeToken } = req.body ?? {};
   const plan = has(ACTIVE_PLANS, planId) ? ACTIVE_PLANS[planId] : undefined;
   if (!plan) return res.status(400).json({ error: 'Invalid plan.' });
   if (COUNTRY.requireTermsCheckbox && terms !== true) return res.status(400).json({ error: COUNTRY.t.terms_required });
   const priceId = await priceIdFor(plan);
-  if (!priceId) return res.status(503).json({ error: 'Checkout is unavailable right now. Please try again shortly.' });
+  if (!priceId && !UPGRADE_FIXTURES) return res.status(503).json({ error: 'Checkout is unavailable right now. Please try again shortly.' });
   if (typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return res.status(400).json({ error: 'Please enter a valid email address.' });
   }
   const submittedPromo = sanitizePromoCode(promoCode);
+  const submittedUpgrade = sanitizeUpgradeToken(upgradeToken);
   if (submittedPromo && !planAllowsPromoCodes(plan)) {
     return res.status(400).json({ error: COUNTRY.t.promo_invalid });
   }
+  if (submittedUpgrade && !upgradeEnabledFor(plan)) {
+    return res.status(400).json({ error: COUNTRY.t.upgrade_invalid });
+  }
+  if (submittedPromo && submittedUpgrade) {
+    return res.status(400).json({ error: COUNTRY.t.upgrade_no_stack });
+  }
   const attr = cleanAttribution(attribution);
+  const billingStripe = UPGRADE_FIXTURES && submittedUpgrade ? upgradeStripe : stripe;
   try {
     const created = await createCheckoutSubscription({
-      stripe,
+      stripe: billingStripe,
       plan,
-      priceId,
+      priceId: priceId || `price_fixture_${plan.id}`,
       email,
       name,
       attribution: attr,
@@ -248,6 +310,11 @@ app.post('/api/subscriptions', async (req, res) => {
       locale: COUNTRY.locale,
       messages: promoMessages(),
       fixturesStripe: PROMO_FIXTURES ? promoStripe : null,
+      upgradeToken: upgradeEnabledFor(plan) ? submittedUpgrade : '',
+      upgradeEnabled: upgradeEnabledFor(plan),
+      upgradeSecret: UPGRADE_SECRET,
+      upgradeStore,
+      upgradeStripe,
     });
     res.json({
       subscriptionId: created.subscriptionId,
@@ -273,6 +340,10 @@ app.get('/api/subscriptions/:id/confirmation', async (req, res) => {
     const plan = PLANS[sub.metadata.plan] ?? PLANS[LEGACY_PLAN_IDS[sub.metadata.plan]];
     const paid = inv?.status === 'paid' && ['active', 'trialing'].includes(sub.status);
     if (!paid) return res.json({ status: sub.status === 'incomplete' ? 'processing' : sub.status });
+    if (sub.metadata?.upgrade_credit === '1' && sub.metadata?.upgrade_payment_intent) {
+      await redeemUpgradeCredit(upgradeStore, sub.metadata.upgrade_payment_intent, sub.id);
+      await markPaymentIntentUpgrade(upgradeStripe, sub.metadata.upgrade_payment_intent, 'redeemed', sub.id);
+    }
     res.json({
       status: 'paid',
       transaction_id: inv.id,

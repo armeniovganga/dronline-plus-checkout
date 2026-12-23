@@ -5,14 +5,26 @@
 (function () {
   var cfg = window.APP_CONFIG || {};
 
-  // 0) Tira do URL os parâmetros que o Stripe acrescenta no regresso (inclui o client_secret),
-  //    antes de o GTM/GA4 lerem o page_location.
+  // 0) Tira do URL, antes de o GTM/GA4 lerem o page_location, os parâmetros que o Stripe acrescenta
+  //    no regresso (inclui o client_secret) e o token ?upgrade= (dá direito ao crédito e identifica
+  //    o pagamento da consulta). O token fica em history.state, para sobreviver a um refresh.
+  var upgradeToken = '';
   (function () {
     var u = new URL(location.href);
     var changed = false;
     ['payment_intent', 'payment_intent_client_secret', 'setup_intent', 'setup_intent_client_secret']
       .forEach(function (k) { if (u.searchParams.has(k)) { u.searchParams.delete(k); changed = true; } });
-    if (changed) history.replaceState(null, '', u.pathname + u.search + u.hash);
+    var state = null;
+    var saved = history.state && history.state.upgradeToken;
+    if (u.searchParams.has('upgrade')) {
+      upgradeToken = (u.searchParams.get('upgrade') || '').trim().slice(0, 512);
+      u.searchParams.delete('upgrade');
+      changed = true;
+    } else if (typeof saved === 'string') {
+      upgradeToken = saved;
+    }
+    if (upgradeToken) state = { upgradeToken: upgradeToken };
+    if (changed) history.replaceState(state, '', u.pathname + u.search + u.hash);
   })();
 
   window.dataLayer = window.dataLayer || [];
@@ -195,6 +207,7 @@
   }
 
   window.DRO = {
+    upgradeToken: upgradeToken,
     getAttribution: getAttribution,
     attributionQuery: attributionQuery,
     pushEcommerce: pushEcommerce,
