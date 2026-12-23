@@ -7,7 +7,8 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch --env-file-if-exists=.env server.js",
-    "test": "node --test"
+    "test": "node --test",
+    "upgrade-link": "node scripts/generate-upgrade-link.js"
   },
   "engines": { "node": ">=22" },
   "dependencies": {

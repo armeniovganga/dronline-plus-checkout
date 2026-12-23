@@ -32,6 +32,8 @@ export function planAllowsPromoCodes(plan) {
   return Boolean(plan?.promoCodesEnabled);
 }
 
+export { planAllowsUpgradeCredit } from './upgrade.js';
+
 // Legacy Portuguese plan slugs (old links and old test subscriptions) -> English ids.
 export const LEGACY_PLAN_IDS = { anual: 'annual', mensal: 'monthly' };
 

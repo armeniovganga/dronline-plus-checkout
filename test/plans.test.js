@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { countryConfig } from '../countries.js';
-import { annualPriceFromEnv, monthlyPriceFromEnv, offeredPlans, planAllowsPromoCodes, planIsOffered } from '../plans.js';
+import { annualPriceFromEnv, monthlyPriceFromEnv, offeredPlans, planAllowsPromoCodes, planAllowsUpgradeCredit, planIsOffered } from '../plans.js';
 
 const uk = countryConfig('uk');
 const ie = countryConfig('ie');
@@ -103,6 +103,12 @@ describe('plano mensal de Portugal', () => {
     assert.equal(pt.requireTermsCheckbox, true);
     assert.equal(planAllowsPromoCodes(pt.plans.annual), true);
     assert.equal(planAllowsPromoCodes(pt.plans.monthly), false);
+    assert.equal(pt.plans.annual.upgradeCreditEnabled, true);
+    assert.equal(pt.plans.monthly.upgradeCreditEnabled, undefined);
+    assert.equal(planAllowsUpgradeCredit(pt.plans.annual, {}), false);
+    assert.equal(planAllowsUpgradeCredit(pt.plans.annual, { UPGRADE_TOKEN_SECRET: 'x' }), true);
+    assert.equal(planAllowsUpgradeCredit(uk.plans.annual, { UPGRADE_TOKEN_SECRET: 'x' }), false);
+    assert.equal(planAllowsUpgradeCredit(ie.plans.annual, { UPGRADE_TOKEN_SECRET: 'x' }), false);
     assert.equal(pt.t.promo_label, 'Código promocional');
     assert.equal(pt.t.promo_apply, 'Aplicar');
     assert.equal(pt.t.promo_remove, 'Remover');
@@ -141,19 +147,23 @@ describe('contrato do dataLayer no browser', () => {
     assert.match(checkoutJs, /plan\.billingNote/);
     assert.match(checkoutJs, /ecommerce\.coupon = appliedPromo\.code/);
     assert.match(checkoutJs, /value: amountDue \/ 100/);
-    assert.match(checkoutJs, /pending\.email === email && \(pending\.promoCode \|\| ''\) === promoCode/);
+    assert.match(checkoutJs, /pending\.email === email && \(pending\.promoCode \|\| ''\) === promoCode && \(pending\.upgradeToken \|\| ''\) === upgradeToken/);
     assert.match(checkoutJs, /elements\.update\(/);
     assert.match(checkoutJs, /sub\.complete \|\| !sub\.clientSecret/);
     assert.match(checkoutJs, /stripe\.confirmSetup/);
     assert.match(checkoutJs, /plan\.promoCodesEnabled/);
-    assert.match(checkoutJs, /promoCode: promoEnabled \? promoCode : undefined/);
+    assert.match(checkoutJs, /plan\.upgradeCreditEnabled/);
+    assert.match(checkoutJs, /params\.get\('upgrade'\)/);
+    assert.match(checkoutJs, /api\/upgrade-credit/);
+    assert.match(checkoutJs, /upgradeToken: appliedUpgrade \? urlUpgradeToken : undefined/);
+    assert.match(checkoutJs, /promoCode: promoEnabled && !appliedUpgrade \? promoCode : undefined/);
   });
 
   it('pré-preenche e aplica o código promocional vindo do URL', () => {
     assert.match(checkoutJs, /PROMO_URL_PARAMS = \['promo', 'prefilled_promo_code', 'coupon'\]/);
     assert.match(checkoutJs, /urlPromoCode = promoEnabled \? promoCodeFromUrl\(params\) : ''/);
     assert.match(checkoutJs, /\$\('#promo-code'\)\.value = urlPromoCode/);
-    assert.match(checkoutJs, /applyPromo\(\)\.finally/);
+    assert.match(checkoutJs, /applyPromo\(\)\.finally\(finishBoot\)/);
     assert.match(checkoutJs, /promoBootPending/);
     assert.match(checkoutJs, /promoBootPending \|\| promoBusy/);
     assert.match(checkoutJs, /DRO\.attributionQuery\(\)\.forEach/);

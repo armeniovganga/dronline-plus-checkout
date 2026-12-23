@@ -1,0 +1,603 @@
+// Crédito automático da consulta no checkout anual PT.
+// O browser só envia o token assinado (?upgrade=). O servidor verifica o HMAC,
+// lê o PaymentIntent no Stripe e calcula o desconto a partir do valor recebido.
+// O token não leva preço, email nem outros dados pessoais.
+
+import { createHmac, timingSafeEqual } from 'node:crypto';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { minChargeAmount } from './promo.js';
+
+export const UPGRADE_URL_PARAM = 'upgrade';
+export const TOKEN_VERSION = 'v1';
+export const DEFAULT_UPGRADE_MAX_AGE_DAYS = 10;
+export const UPGRADE_TOKEN_MAX_LENGTH = 512;
+export const REDEEMED_META_KEY = 'plus_upgrade_status';
+export const REDEEMED_META_VALUE = 'redeemed';
+export const RESERVED_META_VALUE = 'reserved';
+
+const PI_RE = /^pi_[A-Za-z0-9_]+$/;
+
+export function upgradeSecretFromEnv(env = process.env) {
+  return String(env.UPGRADE_TOKEN_SECRET || '').trim();
+}
+
+export function upgradeMaxAgeDays(env = process.env) {
+  const n = Number(env.UPGRADE_MAX_AGE_DAYS);
+  return Number.isFinite(n) && n > 0 ? n : DEFAULT_UPGRADE_MAX_AGE_DAYS;
+}
+
+export function upgradeFixturesEnabled(env = process.env, testMode = false) {
+  return Boolean(testMode) && env.UPGRADE_FIXTURES === '1';
+}
+
+// A flag é por plano (como promoCodesEnabled). Sem UPGRADE_TOKEN_SECRET a funcionalidade fica desligada.
+export function planAllowsUpgradeCredit(plan, env = process.env) {
+  return Boolean(plan?.upgradeCreditEnabled) && Boolean(upgradeSecretFromEnv(env));
+}
+
+export function sanitizeUpgradeToken(input) {
+  if (typeof input !== 'string') return '';
+  return input.trim().slice(0, UPGRADE_TOKEN_MAX_LENGTH);
+}
+
+export function upgradeTokenFromQuery(input) {
+  const params = input instanceof URLSearchParams
+    ? input
+    : new URLSearchParams(typeof input === 'string' ? input.replace(/^\?/, '') : '');
+  return sanitizeUpgradeToken(params.get(UPGRADE_URL_PARAM) || '');
+}
+
+function macFor(paymentIntentId, secret) {
+  return createHmac('sha256', secret).update(`${TOKEN_VERSION}.${paymentIntentId}`).digest();
+}
+
+export function signUpgradeToken(paymentIntentId, secret) {
+  const id = String(paymentIntentId || '').trim();
+  if (!PI_RE.test(id)) throw new Error('PaymentIntent inválido.');
+  if (!secret) throw new Error('UPGRADE_TOKEN_SECRET em falta.');
+  return `${TOKEN_VERSION}.${Buffer.from(id, 'utf8').toString('base64url')}.${macFor(id, secret).toString('base64url')}`;
+}
+
+export function verifyUpgradeToken(token, secret) {
+  const raw = sanitizeUpgradeToken(token);
+  if (!secret || !raw) return { ok: false, code: 'invalid' };
+  const parts = raw.split('.');
+  if (parts.length !== 3 || parts[0] !== TOKEN_VERSION) return { ok: false, code: 'invalid' };
+  let paymentIntentId = '';
+  let given;
+  try {
+    paymentIntentId = Buffer.from(parts[1], 'base64url').toString('utf8');
+    given = Buffer.from(parts[2], 'base64url');
+  } catch {
+    return { ok: false, code: 'invalid' };
+  }
+  if (!PI_RE.test(paymentIntentId)) return { ok: false, code: 'invalid' };
+  const expected = macFor(paymentIntentId, secret);
+  if (given.length !== expected.length || !timingSafeEqual(given, expected)) {
+    return { ok: false, code: 'invalid' };
+  }
+  return { ok: true, paymentIntentId };
+}
+
+function fail(error, code) {
+  return { ok: false, error, code };
+}
+
+function metaValue(meta, key) {
+  const v = meta?.[key];
+  return typeof v === 'string' ? v.trim() : '';
+}
+
+export function isConsultationPayment(paymentIntent) {
+  if (!paymentIntent || typeof paymentIntent !== 'object') return false;
+  if (paymentIntent.invoice) return false;
+  const meta = paymentIntent.metadata || {};
+  if (metaValue(meta, 'source') === 'checkout-plus') return false;
+  // Consultas PT: metadata.bookingId, bookingDate, paymentAmount e patient.
+  return Boolean(
+    metaValue(meta, 'bookingId')
+    || metaValue(meta, 'paymentAmount')
+    || metaValue(meta, 'bookingDate')
+    || metaValue(meta, 'patient'),
+  );
+}
+
+export const DEFAULT_UPGRADE_CHECKOUT_BASE = 'https://plus.dronline.pt';
+export const DEFAULT_UPGRADE_UTM_SOURCE = 'phonecall';
+
+export function buildUpgradeCheckoutUrl({
+  token,
+  baseUrl = DEFAULT_UPGRADE_CHECKOUT_BASE,
+  plan = 'annual',
+  utmSource = DEFAULT_UPGRADE_UTM_SOURCE,
+} = {}) {
+  const base = String(baseUrl || DEFAULT_UPGRADE_CHECKOUT_BASE).replace(/\/+$/, '');
+  const url = new URL('/checkout', base.endsWith('/checkout') ? base.replace(/\/checkout$/, '') : `${base}/`);
+  url.searchParams.set('plan', plan || 'annual');
+  if (utmSource) url.searchParams.set('utm_source', utmSource);
+  url.searchParams.set(UPGRADE_URL_PARAM, token);
+  return url.href;
+}
+
+function escapeSearchValue(value) {
+  return String(value || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+}
+
+export async function findPaymentIntentByBookingId(stripe, bookingId) {
+  const id = String(bookingId || '').trim();
+  if (!id) {
+    const err = new Error('bookingId em falta.');
+    err.code = 'missing_booking_id';
+    throw err;
+  }
+  let matches = [];
+  if (stripe.paymentIntents.search) {
+    const found = await stripe.paymentIntents.search({
+      query: `metadata['bookingId']:'${escapeSearchValue(id)}'`,
+      limit: 20,
+    });
+    matches = found.data || [];
+  } else if (stripe.paymentIntents.list) {
+    const found = await stripe.paymentIntents.list({ limit: 100 });
+    matches = (found.data || []).filter((pi) => metaValue(pi.metadata, 'bookingId') === id);
+  }
+  const succeeded = matches.filter((pi) => pi.status === 'succeeded');
+  const pool = succeeded.length ? succeeded : matches;
+  if (!pool.length) {
+    const err = new Error('Não foi encontrado um PaymentIntent com esse bookingId.');
+    err.code = 'booking_not_found';
+    throw err;
+  }
+  if (pool.length > 1) {
+    const err = new Error('Há mais do que um PaymentIntent com esse bookingId. Use o PaymentIntent id.');
+    err.code = 'booking_ambiguous';
+    throw err;
+  }
+  return pool[0];
+}
+
+export async function resolvePaymentIntentId(stripe, { paymentIntentId, bookingId } = {}) {
+  const pi = String(paymentIntentId || '').trim();
+  if (pi) {
+    if (!PI_RE.test(pi)) {
+      const err = new Error('PaymentIntent inválido.');
+      err.code = 'invalid_pi';
+      throw err;
+    }
+    return pi;
+  }
+  const found = await findPaymentIntentByBookingId(stripe, bookingId);
+  return found.id;
+}
+
+export function paidAtSeconds(paymentIntent, charge) {
+  if (charge?.created) return Number(charge.created);
+  if (paymentIntent?.created) return Number(paymentIntent.created);
+  return 0;
+}
+
+export function netAmountPaid(paymentIntent, charge) {
+  const received = Number(paymentIntent?.amount_received ?? paymentIntent?.amount ?? 0);
+  const refunded = Number(charge?.amount_refunded ?? 0);
+  return Math.max(0, received - refunded);
+}
+
+export function refundState(paymentIntent, charge) {
+  const received = Number(paymentIntent?.amount_received ?? paymentIntent?.amount ?? 0);
+  const refunded = Number(charge?.amount_refunded ?? 0);
+  if (charge?.refunded || (received > 0 && refunded >= received)) return 'full';
+  if (refunded > 0) return 'partial';
+  return 'none';
+}
+
+// Desconto = valor líquido da consulta, limitado ao preço do plano.
+// Se o resto ficar entre 1 cêntimo e o mínimo cobrável do Stripe, o primeiro
+// pagamento fica a 0 (o mesmo tratamento de fatura a zero já usado no checkout).
+export function computeUpgradeDiscount(planAmount, paidAmount, currency) {
+  const creditAmount = Math.min(Math.max(0, planAmount), Math.max(0, paidAmount));
+  let amountDue = Math.max(0, planAmount - creditAmount);
+  let waivedRemainder = 0;
+  const minCharge = minChargeAmount(currency);
+  if (amountDue > 0 && amountDue < minCharge) {
+    waivedRemainder = amountDue;
+    amountDue = 0;
+  }
+  return {
+    creditAmount,
+    discountAmount: planAmount - amountDue,
+    amountDue,
+    waivedRemainder,
+    originalAmount: planAmount,
+  };
+}
+
+function formatMoney(cents, currency, locale) {
+  return new Intl.NumberFormat(locale || 'pt-PT', { style: 'currency', currency: String(currency).toUpperCase() }).format(cents / 100);
+}
+
+export function upgradeDurationMessage(plan, locale) {
+  const price = formatMoney(plan.amount, plan.currency, locale);
+  if (String(locale || '').startsWith('pt')) {
+    return `O crédito aplica-se apenas ao primeiro pagamento. Depois, a renovação é de ${price} por ano.`;
+  }
+  return `The credit applies to the first payment only. After that, renewal is ${price} a year.`;
+}
+
+export function publicUpgradeCredit(result) {
+  if (!result?.ok) return null;
+  return {
+    discountAmount: result.discountAmount,
+    creditAmount: result.creditAmount,
+    amountDue: result.amountDue,
+    originalAmount: result.originalAmount,
+    currency: result.currency,
+    durationMessage: result.durationMessage,
+    waivedRemainder: result.waivedRemainder || 0,
+  };
+}
+
+async function loadCharge(stripe, paymentIntent) {
+  const latest = paymentIntent?.latest_charge;
+  if (latest && typeof latest === 'object') return latest;
+  const chargeId = typeof latest === 'string' ? latest : '';
+  if (chargeId && stripe.charges?.retrieve) {
+    try { return await stripe.charges.retrieve(chargeId); } catch { return null; }
+  }
+  return null;
+}
+
+export function createRedemptionStore({ filePath, memoryOnly = false, seed = {} } = {}) {
+  const memory = new Map(Object.entries(seed));
+  const locks = new Map();
+
+  async function readAll() {
+    if (memoryOnly || !filePath) return Object.fromEntries(memory);
+    try {
+      const raw = await readFile(filePath, 'utf8');
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch (err) {
+      if (err?.code === 'ENOENT') return Object.fromEntries(memory);
+      throw err;
+    }
+  }
+
+  async function writeAll(data) {
+    for (const [k, v] of Object.entries(data)) memory.set(k, v);
+    if (memoryOnly || !filePath) return;
+    await mkdir(path.dirname(filePath), { recursive: true });
+    await writeFile(filePath, JSON.stringify(data, null, 2) + '\n', { mode: 0o600 });
+  }
+
+  async function withLock(id, fn) {
+    const prev = locks.get(id) || Promise.resolve();
+    let release;
+    const current = new Promise((resolve) => { release = resolve; });
+    locks.set(id, prev.then(() => current));
+    await prev;
+    try {
+      return await fn();
+    } finally {
+      release();
+      if (locks.get(id) === current) locks.delete(id);
+    }
+  }
+
+  return {
+    withLock,
+    async get(paymentIntentId) {
+      const all = await readAll();
+      return all[paymentIntentId] || memory.get(paymentIntentId) || null;
+    },
+    async set(paymentIntentId, record) {
+      const all = await readAll();
+      all[paymentIntentId] = record;
+      await writeAll(all);
+      return record;
+    },
+    async clear(paymentIntentId) {
+      const all = await readAll();
+      delete all[paymentIntentId];
+      memory.delete(paymentIntentId);
+      await writeAll(all);
+    },
+  };
+}
+
+function metadataRedeemed(paymentIntent) {
+  return metaValue(paymentIntent?.metadata, REDEEMED_META_KEY) === REDEEMED_META_VALUE;
+}
+
+export async function inspectUpgradePayment(stripe, paymentIntentId) {
+  const paymentIntent = await stripe.paymentIntents.retrieve(paymentIntentId, { expand: ['latest_charge'] });
+  const charge = await loadCharge(stripe, paymentIntent);
+  return { paymentIntent, charge };
+}
+
+export async function resolveUpgradeCredit(stripe, {
+  token,
+  secret,
+  plan,
+  locale,
+  messages,
+  store,
+  maxAgeDays = DEFAULT_UPGRADE_MAX_AGE_DAYS,
+  now = Date.now(),
+  allowReserved = true,
+} = {}) {
+  const t = messages || {};
+  const invalid = t.upgrade_invalid || 'Este link de crédito da consulta não é válido.';
+  if (!secret) return fail(t.upgrade_unavailable || invalid, 'disabled');
+  const verified = verifyUpgradeToken(token, secret);
+  if (!verified.ok) return fail(invalid, 'invalid');
+  if (!plan) return fail(invalid, 'invalid');
+
+  let paymentIntent;
+  let charge;
+  try {
+    ({ paymentIntent, charge } = await inspectUpgradePayment(stripe, verified.paymentIntentId));
+  } catch {
+    return fail(invalid, 'invalid');
+  }
+
+  if (!paymentIntent || paymentIntent.status !== 'succeeded') {
+    return fail(t.upgrade_unpaid || invalid, 'unpaid');
+  }
+  if (String(paymentIntent.currency || '').toLowerCase() !== String(plan.currency || '').toLowerCase()) {
+    return fail(invalid, 'currency');
+  }
+  if (!isConsultationPayment(paymentIntent)) {
+    return fail(t.upgrade_not_consultation || invalid, 'not_consultation');
+  }
+
+  const refunds = refundState(paymentIntent, charge);
+  const paidAmount = netAmountPaid(paymentIntent, charge);
+  if (refunds === 'full' || paidAmount <= 0) {
+    return fail(t.upgrade_refunded || invalid, 'refunded');
+  }
+
+  const paidAt = paidAtSeconds(paymentIntent, charge);
+  const maxAgeMs = maxAgeDays * 24 * 60 * 60 * 1000;
+  if (!paidAt || (now - paidAt * 1000) > maxAgeMs) {
+    return fail(t.upgrade_expired || invalid, 'expired');
+  }
+
+  const local = store ? await store.get(verified.paymentIntentId) : null;
+  if (metadataRedeemed(paymentIntent) || local?.status === 'redeemed') {
+    return fail(t.upgrade_used || invalid, 'redeemed');
+  }
+  if (!allowReserved && local?.status === 'reserved') {
+    return fail(t.upgrade_used || invalid, 'reserved');
+  }
+
+  const amounts = computeUpgradeDiscount(plan.amount, paidAmount, plan.currency);
+  return {
+    ok: true,
+    paymentIntentId: verified.paymentIntentId,
+    paidAmount,
+    refunds,
+    ...amounts,
+    currency: plan.currency,
+    durationMessage: upgradeDurationMessage(plan, locale),
+  };
+}
+
+export async function markPaymentIntentUpgrade(stripe, paymentIntentId, status, subscriptionId) {
+  if (!stripe?.paymentIntents?.update) return;
+  const metadata = { [REDEEMED_META_KEY]: status };
+  if (subscriptionId) metadata.plus_upgrade_subscription = subscriptionId;
+  try {
+    await stripe.paymentIntents.update(paymentIntentId, { metadata });
+  } catch {
+    // A reserva local continua a valer mesmo que o metadata falhe.
+  }
+}
+
+export async function reserveUpgradeCredit(store, paymentIntentId, subscriptionId = '') {
+  return store.set(paymentIntentId, {
+    status: 'reserved',
+    subscriptionId: subscriptionId || '',
+    at: new Date().toISOString(),
+  });
+}
+
+export async function redeemUpgradeCredit(store, paymentIntentId, subscriptionId = '') {
+  return store.set(paymentIntentId, {
+    status: 'redeemed',
+    subscriptionId: subscriptionId || '',
+    at: new Date().toISOString(),
+  });
+}
+
+function fixtureIntent(id, extra = {}) {
+  const now = Math.floor(Date.now() / 1000);
+  return {
+    id,
+    object: 'payment_intent',
+    status: 'succeeded',
+    currency: 'eur',
+    amount: extra.amount ?? 3900,
+    amount_received: extra.amount_received ?? extra.amount ?? 3900,
+    created: extra.created ?? now - 3600,
+    invoice: extra.invoice ?? null,
+    latest_charge: extra.latest_charge ?? `ch_${id}`,
+    metadata: extra.metadata ?? { bookingId: 'bk_fixture', paymentAmount: String((extra.amount ?? 3900) / 100) },
+    ...extra.pi,
+  };
+}
+
+function fixtureCharge(intent, extra = {}) {
+  return {
+    id: typeof intent.latest_charge === 'string' ? intent.latest_charge : `ch_${intent.id}`,
+    object: 'charge',
+    paid: true,
+    status: 'succeeded',
+    amount: intent.amount,
+    amount_refunded: extra.amount_refunded ?? 0,
+    refunded: Boolean(extra.refunded),
+    currency: intent.currency,
+    created: intent.created,
+    payment_intent: intent.id,
+  };
+}
+
+export function upgradeFixtureCatalog(now = Math.floor(Date.now() / 1000)) {
+  const day = 24 * 60 * 60;
+  const intents = {
+    pi_upgrade_ok_3900: fixtureIntent('pi_upgrade_ok_3900', {
+      amount: 3900,
+      created: now - 3600,
+      metadata: { bookingId: 'bk_ok_3900', bookingDate: '2026-12-20', paymentAmount: '39', patient: 'fixture' },
+    }),
+    pi_upgrade_expired: fixtureIntent('pi_upgrade_expired', {
+      amount: 3900, created: now - (11 * day),
+      metadata: { bookingId: 'bk_expired', bookingDate: '2026-12-01', paymentAmount: '39', patient: 'fixture' },
+    }),
+    pi_upgrade_refunded: fixtureIntent('pi_upgrade_refunded', {
+      amount: 3900, created: now - 3600,
+      metadata: { bookingId: 'bk_refunded', bookingDate: '2026-12-20', paymentAmount: '39', patient: 'fixture' },
+    }),
+    pi_upgrade_partial: fixtureIntent('pi_upgrade_partial', {
+      amount: 3900, created: now - 3600,
+      metadata: { bookingId: 'bk_partial', bookingDate: '2026-12-20', paymentAmount: '39', patient: 'fixture' },
+    }),
+    pi_upgrade_redeemed: fixtureIntent('pi_upgrade_redeemed', {
+      amount: 3900,
+      created: now - 3600,
+      metadata: { bookingId: 'bk_used', bookingDate: '2026-12-20', paymentAmount: '39', patient: 'fixture', [REDEEMED_META_KEY]: REDEEMED_META_VALUE },
+    }),
+    pi_upgrade_above: fixtureIntent('pi_upgrade_above', {
+      amount: 7000, created: now - 3600,
+      metadata: { bookingId: 'bk_above', bookingDate: '2026-12-20', paymentAmount: '70', patient: 'fixture' },
+    }),
+    pi_upgrade_min: fixtureIntent('pi_upgrade_min', {
+      amount: 5840, created: now - 3600,
+      metadata: { bookingId: 'bk_min', bookingDate: '2026-12-20', paymentAmount: '58.40', patient: 'fixture' },
+    }),
+    pi_upgrade_gbp: fixtureIntent('pi_upgrade_gbp', { amount: 3900, created: now - 3600, pi: { currency: 'gbp' } }),
+    pi_upgrade_unpaid: fixtureIntent('pi_upgrade_unpaid', { amount: 3900, created: now - 3600, pi: { status: 'requires_payment_method', amount_received: 0 } }),
+    pi_upgrade_not_consult: fixtureIntent('pi_upgrade_not_consult', {
+      amount: 3900,
+      created: now - 3600,
+      metadata: { source: 'other' },
+    }),
+  };
+  const charges = {
+    ch_pi_upgrade_ok_3900: fixtureCharge(intents.pi_upgrade_ok_3900),
+    ch_pi_upgrade_expired: fixtureCharge(intents.pi_upgrade_expired),
+    ch_pi_upgrade_refunded: fixtureCharge(intents.pi_upgrade_refunded, { amount_refunded: 3900, refunded: true }),
+    ch_pi_upgrade_partial: fixtureCharge(intents.pi_upgrade_partial, { amount_refunded: 1000, refunded: false }),
+    ch_pi_upgrade_redeemed: fixtureCharge(intents.pi_upgrade_redeemed),
+    ch_pi_upgrade_above: fixtureCharge(intents.pi_upgrade_above),
+    ch_pi_upgrade_min: fixtureCharge(intents.pi_upgrade_min),
+    ch_pi_upgrade_gbp: fixtureCharge(intents.pi_upgrade_gbp),
+    ch_pi_upgrade_unpaid: fixtureCharge(intents.pi_upgrade_unpaid),
+    ch_pi_upgrade_not_consult: fixtureCharge(intents.pi_upgrade_not_consult),
+  };
+  return { intents, charges };
+}
+
+export function createUpgradeFixtureStripe({ catalog = upgradeFixtureCatalog(), store } = {}) {
+  const customers = [];
+  const invoiceItems = [];
+  const subscriptions = new Map();
+  let seq = 1;
+
+  const stripe = {
+    paymentIntents: {
+      async retrieve(id) {
+        const found = catalog.intents[id];
+        if (!found) {
+          const err = new Error('No such payment_intent');
+          err.statusCode = 404;
+          throw err;
+        }
+        const local = store ? await store.get(id) : null;
+        const metadata = { ...found.metadata };
+        if (local?.status === 'redeemed') metadata[REDEEMED_META_KEY] = REDEEMED_META_VALUE;
+        if (local?.status === 'reserved') metadata[REDEEMED_META_KEY] = RESERVED_META_VALUE;
+        return { ...found, metadata, latest_charge: catalog.charges[found.latest_charge] || found.latest_charge };
+      },
+      async update(id, payload) {
+        const found = catalog.intents[id];
+        if (!found) {
+          const err = new Error('No such payment_intent');
+          err.statusCode = 404;
+          throw err;
+        }
+        found.metadata = { ...found.metadata, ...(payload.metadata || {}) };
+        return found;
+      },
+      async search({ query } = {}) {
+        const m = String(query || '').match(/metadata\['bookingId'\]:'([^']*)'/);
+        const bookingId = m ? m[1] : '';
+        const data = Object.values(catalog.intents).filter((pi) => (pi.metadata?.bookingId || '') === bookingId);
+        return { data };
+      },
+      async list() {
+        return { data: Object.values(catalog.intents) };
+      },
+    },
+    charges: {
+      async retrieve(id) {
+        const found = catalog.charges[id];
+        if (!found) {
+          const err = new Error('No such charge');
+          err.statusCode = 404;
+          throw err;
+        }
+        return found;
+      },
+    },
+    customers: {
+      async create(payload) {
+        const customer = { id: `cus_upgrade_${seq++}`, ...payload };
+        customers.push(customer);
+        return customer;
+      },
+    },
+    invoiceItems: {
+      async create(payload) {
+        const item = { id: `ii_upgrade_${seq++}`, ...payload };
+        invoiceItems.push(item);
+        return item;
+      },
+    },
+    subscriptions: {
+      async create(payload) {
+        const credit = invoiceItems.filter((item) => item.customer === payload.customer).reduce((sum, item) => sum + Number(item.amount || 0), 0);
+        const planAmount = 5880;
+        const amountDue = Math.max(0, planAmount + credit);
+        const sub = {
+          id: `sub_upgrade_${seq++}`,
+          status: amountDue === 0 ? 'active' : 'incomplete',
+          customer: payload.customer,
+          metadata: payload.metadata || {},
+          latest_invoice: amountDue === 0
+            ? { confirmation_secret: null, amount_due: 0, amount_paid: 0, status: 'paid' }
+            : { confirmation_secret: { client_secret: `pi_upgrade_secret_${seq}` }, amount_due: amountDue, status: 'open' },
+          pending_setup_intent: amountDue === 0 ? { client_secret: `seti_upgrade_${seq}` } : null,
+        };
+        subscriptions.set(sub.id, sub);
+        return sub;
+      },
+      async retrieve(id) {
+        const sub = subscriptions.get(id);
+        if (!sub) {
+          const err = new Error('No such subscription');
+          err.statusCode = 404;
+          throw err;
+        }
+        return sub;
+      },
+      async cancel(id) {
+        const sub = subscriptions.get(id);
+        if (sub) sub.status = 'canceled';
+        return sub || { id, status: 'canceled' };
+      },
+    },
+    _fixture: { customers, invoiceItems, subscriptions },
+  };
+  return stripe;
+}

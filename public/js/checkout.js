@@ -4,6 +4,8 @@
   var params = new URLSearchParams(location.search);
   var plan = Object.hasOwn(cfg.plans, params.get('plan')) ? cfg.plans[params.get('plan')] : null;
   var promoEnabled = Boolean(plan && plan.promoCodesEnabled);
+  var upgradeEnabled = Boolean(plan && plan.upgradeCreditEnabled);
+  var urlUpgradeToken = upgradeEnabled ? String(params.get('upgrade') || '').trim().slice(0, 512) : '';
   // Parâmetro principal: promo. Aliases: prefilled_promo_code (Stripe Checkout) e coupon.
   var PROMO_URL_PARAMS = ['promo', 'prefilled_promo_code', 'coupon'];
   function promoCodeFromUrl(searchParams) {
@@ -62,11 +64,12 @@
   DRO.pushEcommerce('begin_checkout', ecommerce, { plan_id: plan.id });
 
   var appliedPromo = null;
+  var appliedUpgrade = null;
   var amountDue = plan.amount;
   var promoBusy = false;
   // Enquanto o código do URL ainda está a ser validado, o Pay e o Express Checkout ficam bloqueados
   // para o amount do Elements (incluindo 100% / modo setup) ficar estável antes do ready ou depois dele.
-  var promoBootPending = Boolean(urlPromoCode);
+  var promoBootPending = Boolean(urlPromoCode) || Boolean(urlUpgradeToken);
   var paymentReady = false;
   var expressAvailable = false;
 
@@ -168,12 +171,13 @@
     };
     if (appliedPromo && appliedPromo.code) ecommerce.coupon = appliedPromo.code;
     if (appliedPromo) ecommerce.items[0].discount = (appliedPromo.discountAmount || 0) / 100;
+    if (appliedUpgrade) ecommerce.items[0].discount = (appliedUpgrade.discountAmount || 0) / 100;
     ecommerce.items[0].price = amountDue / 100;
   }
 
   function renderTotals() {
     var priceEl = $('#plan-price');
-    if (appliedPromo) {
+    if (appliedPromo || appliedUpgrade) {
       priceEl.innerHTML = '<s></s>';
       priceEl.firstChild.textContent = fmt(plan.amount, plan.currency);
       priceEl.appendChild(document.createTextNode(fmt(amountDue, plan.currency)));
@@ -182,6 +186,7 @@
     }
     $('#plan-total').textContent = fmt(amountDue, plan.currency);
     var discountRow = $('#discount-row');
+    var upgradeRow = $('#upgrade-row');
     var durationEl = $('#discount-duration');
     if (appliedPromo) {
       discountRow.hidden = false;
@@ -191,8 +196,20 @@
       durationEl.textContent = appliedPromo.durationMessage || '';
     } else {
       discountRow.hidden = true;
-      durationEl.hidden = true;
-      durationEl.textContent = '';
+      if (!appliedUpgrade) {
+        durationEl.hidden = true;
+        durationEl.textContent = '';
+      }
+    }
+    if (upgradeRow) {
+      if (appliedUpgrade) {
+        upgradeRow.hidden = false;
+        $('#upgrade-amount').textContent = '−' + fmt(appliedUpgrade.discountAmount, plan.currency);
+        durationEl.hidden = !appliedUpgrade.durationMessage;
+        durationEl.textContent = appliedUpgrade.durationMessage || '';
+      } else {
+        upgradeRow.hidden = true;
+      }
     }
     var zeroNote = $('#promo-zero');
     if (zeroNote) zeroNote.hidden = amountDue !== 0;
@@ -236,8 +253,52 @@
     syncExpressVisibility();
   }
 
+  function setUpgradeStatus(msg, kind) {
+    var el = $('#upgrade-status');
+    if (!el) return;
+    el.textContent = msg || '';
+    el.hidden = !msg;
+    el.classList.toggle('is-error', kind === 'error');
+    el.classList.toggle('is-ok', kind === 'ok');
+  }
+
+  function hidePromoForUpgrade() {
+    if ($('#promo')) $('#promo').hidden = true;
+  }
+
+  function showPromoIfAllowed() {
+    if (promoEnabled && $('#promo') && !appliedUpgrade) $('#promo').hidden = false;
+  }
+
+  async function applyUpgradeCredit() {
+    if (!upgradeEnabled || !urlUpgradeToken) return;
+    try {
+      var res = await fetch('api/upgrade-credit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ plan: plan.id, token: urlUpgradeToken }),
+      });
+      var data = await res.json();
+      if (!res.ok) throw new Error(data.error || T.upgrade_invalid);
+      appliedUpgrade = data;
+      appliedPromo = null;
+      amountDue = data.amountDue;
+      pending = null;
+      hidePromoForUpgrade();
+      setUpgradeStatus(T.upgrade_applied, 'ok');
+      renderTotals();
+      syncElementsAmount();
+    } catch (err) {
+      appliedUpgrade = null;
+      amountDue = plan.amount;
+      setUpgradeStatus(err && err.message ? err.message : T.upgrade_invalid, 'error');
+      showPromoIfAllowed();
+      renderTotals();
+    }
+  }
+
   async function applyPromo() {
-    if (!promoEnabled || promoBusy) return;
+    if (!promoEnabled || promoBusy || appliedUpgrade) return;
     var input = $('#promo-code');
     var code = (input.value || '').trim();
     if (!code) { setPromoStatus(T.promo_empty, 'error'); return; }
@@ -293,16 +354,26 @@
     $('#promo-code').addEventListener('keydown', function (e) {
       if (e.key === 'Enter') { e.preventDefault(); applyPromo(); }
     });
-    if (urlPromoCode) {
-      $('#promo-code').value = urlPromoCode;
-      applyPromo().finally(function () {
-        promoBootPending = false;
-        syncPayButton();
-        syncExpressVisibility();
-      });
-    }
-  } else {
+  }
+
+  function finishBoot() {
     promoBootPending = false;
+    syncPayButton();
+    syncExpressVisibility();
+  }
+
+  if (urlUpgradeToken) {
+    applyUpgradeCredit().then(function () {
+      if (!appliedUpgrade && promoEnabled && urlPromoCode) {
+        $('#promo-code').value = urlPromoCode;
+        return applyPromo();
+      }
+    }).finally(finishBoot);
+  } else if (promoEnabled && urlPromoCode) {
+    $('#promo-code').value = urlPromoCode;
+    applyPromo().finally(finishBoot);
+  } else {
+    finishBoot();
   }
 
   // add_payment_info: uma só vez por visita, venha do formulário ou do Express Checkout.
@@ -316,14 +387,16 @@
   // Cria Customer + Subscription (com a atribuição UTM/gclid/fbclid) e devolve o client secret.
   async function ensureSubscription(email, name) {
     var promoCode = currentPromoCode();
-    if (pending && pending.email === email && (pending.promoCode || '') === promoCode) return pending;
+    var upgradeToken = appliedUpgrade ? urlUpgradeToken : '';
+    if (pending && pending.email === email && (pending.promoCode || '') === promoCode && (pending.upgradeToken || '') === upgradeToken) return pending;
     var res = await fetch('api/subscriptions', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         plan: plan.id, email: email, name: name, attribution: DRO.getAttribution(),
         terms: cfg.requireTermsCheckbox ? $('#terms').checked : undefined,
-        promoCode: promoEnabled ? promoCode : undefined,
+        promoCode: promoEnabled && !appliedUpgrade ? promoCode : undefined,
+        upgradeToken: appliedUpgrade ? urlUpgradeToken : undefined,
       }),
     });
     var data = await res.json();
@@ -331,6 +404,7 @@
     pending = {
       email: email,
       promoCode: promoCode,
+      upgradeToken: upgradeToken,
       subscriptionId: data.subscriptionId,
       clientSecret: data.clientSecret,
       mode: data.mode,
@@ -404,7 +478,7 @@
     trackPaymentInfo();
 
     try {
-      if (amountDue > 0 || (appliedPromo && amountDue === 0)) {
+      if (amountDue > 0 || ((appliedPromo || appliedUpgrade) && amountDue === 0)) {
         var submit = await elements.submit();
         if (submit.error) { showError(submit.error.message); setLoading(false); return; }
       }

@@ -1,0 +1,268 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { describe, it } from 'node:test';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { countryConfig } from '../countries.js';
+import { createCheckoutSubscription } from '../subscription.js';
+import {
+  buildUpgradeCheckoutUrl,
+  computeUpgradeDiscount,
+  createRedemptionStore,
+  createUpgradeFixtureStripe,
+  findPaymentIntentByBookingId,
+  publicUpgradeCredit,
+  resolveUpgradeCredit,
+  signUpgradeToken,
+  upgradeTokenFromQuery,
+  verifyUpgradeToken,
+} from '../upgrade.js';
+
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const pt = countryConfig('pt');
+const annual = pt.plans.annual;
+const messages = pt.t;
+const secret = 'test-upgrade-secret-do-not-use-in-prod';
+
+function fixtures(seed) {
+  const store = createRedemptionStore({ memoryOnly: true, seed });
+  return { store, stripe: createUpgradeFixtureStripe({ store }) };
+}
+
+function resolve(pi, extra = {}) {
+  const { store, stripe } = extra.fx || fixtures(extra.seed);
+  const token = extra.token ?? signUpgradeToken(pi, extra.secret || secret);
+  return resolveUpgradeCredit(stripe, {
+    token,
+    secret: extra.verifySecret !== undefined ? extra.verifySecret : secret,
+    plan: extra.plan || annual,
+    locale: 'pt-PT',
+    messages,
+    store,
+    maxAgeDays: extra.maxAgeDays ?? 10,
+    now: extra.now,
+  });
+}
+
+describe('token de upgrade', () => {
+  it('assina e verifica o PaymentIntent sem incluir preço', () => {
+    const token = signUpgradeToken('pi_upgrade_ok_3900', secret);
+    assert.match(token, /^v1\./);
+    assert.equal(token.includes('3900'), false);
+    assert.equal(token.includes('58'), false);
+    const verified = verifyUpgradeToken(token, secret);
+    assert.equal(verified.ok, true);
+    assert.equal(verified.paymentIntentId, 'pi_upgrade_ok_3900');
+    assert.equal(upgradeTokenFromQuery(`plan=annual&utm_source=phonecall&upgrade=${token}`), token);
+  });
+
+  it('recusa token adulterado ou com outro segredo', () => {
+    const token = signUpgradeToken('pi_upgrade_ok_3900', secret);
+    const tampered = token.slice(0, -2) + 'aa';
+    assert.equal(verifyUpgradeToken(tampered, secret).ok, false);
+    assert.equal(verifyUpgradeToken(token, 'outro-segredo').ok, false);
+    const swapped = signUpgradeToken('pi_upgrade_above', secret).split('.');
+    const mixed = `${token.split('.')[0]}.${token.split('.')[1]}.${swapped[2]}`;
+    assert.equal(verifyUpgradeToken(mixed, secret).ok, false);
+  });
+});
+
+describe('URL do checkout', () => {
+  it('mantém utm_source=phonecall e o parâmetro upgrade', () => {
+    const token = signUpgradeToken('pi_upgrade_ok_3900', secret);
+    const url = buildUpgradeCheckoutUrl({ token });
+    assert.equal(url.startsWith('https://plus.dronline.pt/checkout?'), true);
+    assert.match(url, /plan=annual/);
+    assert.match(url, /utm_source=phonecall/);
+    assert.match(url, /upgrade=/);
+    assert.equal(url.includes('promo='), false);
+  });
+});
+
+describe('elegibilidade e desconto', () => {
+  it('aceita um token válido e desconta o valor da consulta', async () => {
+    const result = await resolve('pi_upgrade_ok_3900');
+    assert.equal(result.ok, true);
+    assert.equal(result.creditAmount, 3900);
+    assert.equal(result.discountAmount, 3900);
+    assert.equal(result.amountDue, 1980);
+    const pub = publicUpgradeCredit(result);
+    assert.equal(pub.paymentIntentId, undefined);
+    assert.equal(pub.amountDue, 1980);
+    assert.match(pub.durationMessage, /primeiro pagamento/);
+    assert.match(pub.durationMessage, /58,80/);
+  });
+
+  it('recusa token adulterado', async () => {
+    const token = signUpgradeToken('pi_upgrade_ok_3900', secret);
+    const result = await resolve('pi_upgrade_ok_3900', { token: token.slice(0, -1) + 'x' });
+    assert.equal(result.ok, false);
+    assert.equal(result.code, 'invalid');
+  });
+
+  it('recusa consulta com mais de 10 dias', async () => {
+    const result = await resolve('pi_upgrade_expired');
+    assert.equal(result.ok, false);
+    assert.equal(result.code, 'expired');
+  });
+
+  it('recusa pagamento reembolsado na totalidade', async () => {
+    const result = await resolve('pi_upgrade_refunded');
+    assert.equal(result.ok, false);
+    assert.equal(result.code, 'refunded');
+  });
+
+  it('num reembolso parcial credita só o valor líquido', async () => {
+    const result = await resolve('pi_upgrade_partial');
+    assert.equal(result.ok, true);
+    assert.equal(result.paidAmount, 2900);
+    assert.equal(result.amountDue, 2980);
+  });
+
+  it('recusa consulta já utilizada', async () => {
+    const result = await resolve('pi_upgrade_redeemed', {
+      seed: { pi_upgrade_redeemed: { status: 'redeemed' } },
+    });
+    assert.equal(result.ok, false);
+    assert.equal(result.code, 'redeemed');
+  });
+
+  it('limita o crédito ao preço do plano anual', async () => {
+    const result = await resolve('pi_upgrade_above');
+    assert.equal(result.ok, true);
+    assert.equal(result.creditAmount, 5880);
+    assert.equal(result.discountAmount, 5880);
+    assert.equal(result.amountDue, 0);
+  });
+
+  it('se o resto ficar abaixo do mínimo cobrável, o total fica a 0', async () => {
+    const result = await resolve('pi_upgrade_min');
+    assert.equal(result.ok, true);
+    assert.equal(result.creditAmount, 5840);
+    assert.equal(result.waivedRemainder, 40);
+    assert.equal(result.amountDue, 0);
+    assert.equal(result.discountAmount, 5880);
+    const edge = computeUpgradeDiscount(5880, 5831, 'eur');
+    assert.equal(edge.amountDue, 0);
+    const ok = computeUpgradeDiscount(5880, 5380, 'eur');
+    assert.equal(ok.amountDue, 500);
+  });
+
+  it('desliga a funcionalidade quando o segredo falta', async () => {
+    const result = await resolve('pi_upgrade_ok_3900', { verifySecret: '' });
+    assert.equal(result.ok, false);
+    assert.equal(result.code, 'disabled');
+  });
+});
+
+describe('lookup por bookingId', () => {
+  it('encontra o PaymentIntent da consulta', async () => {
+    const stripe = createUpgradeFixtureStripe();
+    const pi = await findPaymentIntentByBookingId(stripe, 'bk_ok_3900');
+    assert.equal(pi.id, 'pi_upgrade_ok_3900');
+  });
+});
+
+describe('subscrição com crédito da consulta', () => {
+  it('cria invoice item negativo e não aceita montante do browser', async () => {
+    const { store, stripe } = fixtures();
+    const token = signUpgradeToken('pi_upgrade_ok_3900', secret);
+    const created = await createCheckoutSubscription({
+      stripe,
+      plan: annual,
+      priceId: 'price_annual_dummy',
+      email: 'ana@exemplo.pt',
+      name: 'Ana Silva',
+      attribution: { utm_source: 'phonecall' },
+      termsAcceptedAt: '2026-12-22T00:00:00.000Z',
+      promoEnabled: true,
+      paymentMethods: pt.paymentMethods,
+      country: 'pt',
+      locale: 'pt-PT',
+      messages,
+      upgradeToken: token,
+      upgradeEnabled: true,
+      upgradeSecret: secret,
+      upgradeStore: store,
+      upgradeStripe: stripe,
+      upgradeMaxAgeDays: 10,
+    });
+    assert.equal(created.clientSecret.startsWith('pi_upgrade_secret_'), true);
+    assert.equal(stripe._fixture.invoiceItems[0].amount, -3900);
+    assert.equal(stripe._fixture.invoiceItems[0].currency, 'eur');
+    const reserved = await store.get('pi_upgrade_ok_3900');
+    assert.equal(reserved.status, 'reserved');
+  });
+
+  it('não acumula crédito com código promocional', async () => {
+    const { store, stripe } = fixtures();
+    await assert.rejects(() => createCheckoutSubscription({
+      stripe,
+      plan: annual,
+      priceId: 'price_annual_dummy',
+      email: 'ana@exemplo.pt',
+      promoCode: 'PLUS20',
+      promoEnabled: true,
+      paymentMethods: pt.paymentMethods,
+      country: 'pt',
+      locale: 'pt-PT',
+      messages,
+      upgradeToken: signUpgradeToken('pi_upgrade_ok_3900', secret),
+      upgradeEnabled: true,
+      upgradeSecret: secret,
+      upgradeStore: store,
+      upgradeStripe: stripe,
+    }), /não pode ser combinado/);
+  });
+
+  it('na segunda utilização o mesmo PaymentIntent é recusado depois de redeemed', async () => {
+    const { store, stripe } = fixtures();
+    await store.set('pi_upgrade_ok_3900', { status: 'redeemed' });
+    await assert.rejects(() => createCheckoutSubscription({
+      stripe,
+      plan: annual,
+      priceId: 'price_annual_dummy',
+      email: 'ana@exemplo.pt',
+      paymentMethods: pt.paymentMethods,
+      country: 'pt',
+      locale: 'pt-PT',
+      messages,
+      upgradeToken: signUpgradeToken('pi_upgrade_ok_3900', secret),
+      upgradeEnabled: true,
+      upgradeSecret: secret,
+      upgradeStore: store,
+      upgradeStripe: stripe,
+    }), /já foi utilizado/);
+  });
+});
+
+describe('CLI de links', () => {
+  function run(args, env = {}) {
+    return new Promise((resolve) => {
+      const child = spawn(process.execPath, ['scripts/generate-upgrade-link.js', ...args], {
+        cwd: root,
+        env: { ...process.env, UPGRADE_TOKEN_SECRET: secret, STRIPE_SECRET_KEY: 'sk_test_dummy', UPGRADE_FIXTURES: '1', ...env },
+      });
+      let stdout = '';
+      let stderr = '';
+      child.stdout.on('data', (b) => { stdout += b; });
+      child.stderr.on('data', (b) => { stderr += b; });
+      child.on('exit', (code) => resolve({ code, stdout, stderr }));
+    });
+  }
+
+  it('gera um URL a partir do PaymentIntent, com utm_source=phonecall', async () => {
+    const { code, stdout, stderr } = await run(['--pi', 'pi_upgrade_ok_3900', '--fixtures']);
+    assert.equal(code, 0, stderr);
+    assert.match(stdout.trim(), /^https:\/\/plus\.dronline\.pt\/checkout\?plan=annual&utm_source=phonecall&upgrade=v1\./);
+    assert.equal(stdout.includes(secret), false);
+  });
+
+  it('gera um URL a partir do bookingId', async () => {
+    const { code, stdout, stderr } = await run(['--booking-id', 'bk_ok_3900', '--fixtures', '--json']);
+    assert.equal(code, 0, stderr);
+    const row = JSON.parse(stdout);
+    assert.equal(row.pi, 'pi_upgrade_ok_3900');
+    assert.match(row.url, /upgrade=v1\./);
+  });
+});

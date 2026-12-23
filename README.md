@@ -109,6 +109,38 @@ https://plus.dronline.pt/checkout?plan=annual&utm_source=phonecall&promo=UPGRADE
 
 O parâmetro principal é **`promo`**. Também são aceites `prefilled_promo_code` (convenção do Stripe Checkout) e `coupon`; se vier mais do que um, ganha `promo`. Os UTMs e restantes parâmetros de atribuição mantêm-se. Um código inválido, expirado ou indisponível mostra o erro no bloco do cupão e o pagamento segue sem desconto.
 
+## Crédito automático da consulta (anual PT)
+
+No plano anual de Portugal, um link assinado `?upgrade=` desconta o valor da consulta na primeira fatura, sem código promocional. Os links `?promo=` continuam a funcionar. O crédito e o código **não se acumulam**.
+
+```
+https://plus.dronline.pt/checkout?plan=annual&utm_source=phonecall&upgrade=TOKEN
+```
+
+O token é `v1.<paymentIntentId em base64url>.<HMAC-SHA256 em base64url>`, assinado com `UPGRADE_TOKEN_SECRET`. Não leva preço, email nem nome. O servidor lê o PaymentIntent e usa o valor líquido recebido (após reembolsos parciais). Sem `UPGRADE_TOKEN_SECRET`, a funcionalidade fica desligada.
+
+Regras: PaymentIntent `succeeded`, EUR, consulta (`metadata.bookingId` / `bookingDate` / `paymentAmount` / `patient`), pago há no máximo 10 dias (`UPGRADE_MAX_AGE_DAYS`), ainda não usado. O desconto vale só na primeira fatura; a renovação fica 58,80 €. O crédito não ultrapassa o preço do plano. Se o resto ficar entre 0,01 € e 0,49 €, o total de hoje fica 0 €.
+
+### Gerar um link (call-center / bot)
+
+Precisa de `UPGRADE_TOKEN_SECRET`. Para `--pi` não é preciso chamar o Stripe. Para `--booking-id` é precisa a `STRIPE_SECRET_KEY` da conta PT.
+
+```bash
+UPGRADE_TOKEN_SECRET=... node scripts/generate-upgrade-link.js --pi pi_xxx
+```
+
+```bash
+UPGRADE_TOKEN_SECRET=... STRIPE_SECRET_KEY=sk_live_... node scripts/generate-upgrade-link.js --booking-id BOOKING_ID
+```
+
+Lote (um `pi_...` ou `bookingId` por linha, ou CSV com essas colunas):
+
+```bash
+node scripts/generate-upgrade-link.js --batch ids.txt --json
+```
+
+O URL gerado inclui `plan=annual` e `utm_source=phonecall`. A folha Contactos ainda não tem PaymentIntent nem bookingId: obter o `pi_` no Dashboard Stripe PT (Pagamentos → o pagamento da consulta → ID) ou acrescentar `bookingId` à folha / CRM.
+
 Dica: depois do CVC, carregar em Tab antes de "Pay and subscribe" (o Stripe abre uma caixa opcional do Link que
 desloca o botão).
 
@@ -190,6 +222,8 @@ script. Ele troca os Payment Links pelo checkout e acrescenta os UTMs, gclid e f
 | `PLANS_URL` | `https://dronline.uk/dronlineplus/` | Para onde volta o "Change how you pay" e para onde vão `/`, `/plus` e `/checkout` sem `plan` válido (302, com a query string toda). |
 | `STRIPE_PRICE_ANNUAL`, `STRIPE_PRICE_MONTHLY` | `price_…` | Opcionais no UK (há lookup_key). Na Irlanda e em Portugal, `STRIPE_PRICE_MONTHLY` é o que abre `/checkout?plan=monthly` (€15/mês e 4,90 €/mês); vazio = esse URL redireciona para a página Plus. Os nomes antigos `STRIPE_PRICE_ANUAL` / `STRIPE_PRICE_MENSAL` continuam a funcionar. |
 | `STRIPE_AUTOMATIC_TAX` | `true` | Opcional. Liga `automatic_tax` nas subscrições; os preços do Stripe têm de ter `tax_behavior` definido. |
+| `UPGRADE_TOKEN_SECRET` | (vazio) | HMAC do `?upgrade=`. Vazio = crédito da consulta desligado. Só no anual PT. |
+| `UPGRADE_MAX_AGE_DAYS` | `10` | Dias desde o pagamento da consulta. |
 | `HOST` | vazio (no preview: `127.0.0.1`) | Interface onde a app escuta. Atrás de um proxy no mesmo servidor, usar `127.0.0.1`. |
 | `BASE_PATH` | vazio (no preview: `/dronline-plus`) | Pasta onde a app corre. Todos os links da app são relativos, por isso funciona na raiz ou numa pasta. |
 | `PUBLIC_BASE_URL`, `PORT` | `http://localhost:3000`, `3000` | |
