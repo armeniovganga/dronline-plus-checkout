@@ -12,6 +12,7 @@ export const UPGRADE_URL_PARAM = 'upgrade';
 export const TOKEN_VERSION = 'v1';
 export const UPGRADE_TOKEN_MAX_LENGTH = 512;
 export const REDEEMED_META_KEY = 'plus_upgrade_status';
+export const SUBSCRIPTION_META_KEY = 'plus_upgrade_subscription';
 export const REDEEMED_META_VALUE = 'redeemed';
 export const RESERVED_META_VALUE = 'reserved';
 
@@ -371,6 +372,8 @@ export async function resolveUpgradeCredit(stripe, {
   return {
     ok: true,
     paymentIntentId: verified.paymentIntentId,
+    // Última subscrição que usou este crédito (sobrevive à perda do ficheiro local).
+    reservedSubscriptionId: metaValue(paymentIntent.metadata, SUBSCRIPTION_META_KEY),
     paidAmount,
     refunds,
     ...amounts,
@@ -382,7 +385,7 @@ export async function resolveUpgradeCredit(stripe, {
 export async function markPaymentIntentUpgrade(stripe, paymentIntentId, status, subscriptionId) {
   if (!stripe?.paymentIntents?.update) return;
   const metadata = { [REDEEMED_META_KEY]: status };
-  if (subscriptionId) metadata.plus_upgrade_subscription = subscriptionId;
+  if (subscriptionId) metadata[SUBSCRIPTION_META_KEY] = subscriptionId;
   try {
     await stripe.paymentIntents.update(paymentIntentId, { metadata });
   } catch {

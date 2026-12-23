@@ -170,7 +170,10 @@ describe('contrato do dataLayer no browser', () => {
     assert.match(checkoutJs, /stripe\.confirmSetup/);
     assert.match(checkoutJs, /plan\.promoCodesEnabled/);
     assert.match(checkoutJs, /plan\.upgradeCreditEnabled/);
-    assert.match(checkoutJs, /params\.get\('upgrade'\)/);
+    assert.match(checkoutJs, /DRO\.upgradeToken/);
+    // O token sai do URL antes de o GTM carregar.
+    assert.ok(trackingJs.indexOf("searchParams.delete('upgrade')") > -1);
+    assert.ok(trackingJs.indexOf("searchParams.delete('upgrade')") < trackingJs.indexOf('googletagmanager.com'));
     assert.match(checkoutJs, /api\/upgrade-credit/);
     assert.match(checkoutJs, /upgradeToken: appliedUpgrade \? urlUpgradeToken : undefined/);
     assert.match(checkoutJs, /promoCode: promoEnabled && !appliedUpgrade \? promoCode : undefined/);

@@ -301,3 +301,64 @@ describe('CLI de links', () => {
     assert.match(uk.stdout.trim(), /^https:\/\/plus\.dronline\.uk\/checkout\?plan=annual&utm_source=phonecall&upgrade=v1\./);
   });
 });
+
+describe('uso único do crédito', () => {
+  const PI = 'pi_upgrade_ok_3900';
+  function setup() {
+    const { store, stripe } = fixtures();
+    const subscribe = (email, overrides = {}) => createCheckoutSubscription({
+      stripe, plan: annual, priceId: 'price_x', email, name: 'x', attribution: {},
+      paymentMethods: ['card'], country: 'pt', locale: 'pt-PT', messages,
+      upgradeToken: signUpgradeToken(PI, secret), upgradeEnabled: true, upgradeSecret: secret,
+      upgradeStore: store, upgradeStripe: stripe, ...overrides,
+    });
+    return { store, stripe, subscribe, subs: stripe._fixture.subscriptions };
+  }
+
+  it('recusa um segundo crédito se a subscrição anterior já foi paga e o webhook ainda não chegou', async () => {
+    const { stripe, subscribe, subs } = setup();
+    const first = await subscribe('a@x.pt');
+    Object.assign(subs.get(first.subscriptionId), { status: 'active', latest_invoice: { status: 'paid' } });
+    await assert.rejects(subscribe('b@x.pt'), { code: 'redeemed', statusCode: 400 });
+    assert.equal(subs.size, 1);
+    assert.equal(stripe._fixture.invoiceItems.length, 1);
+    assert.equal(subs.get(first.subscriptionId).status, 'active');
+  });
+
+  it('também recusa se o ficheiro local se perder (usa o metadata do PaymentIntent)', async () => {
+    const { subscribe, subs } = setup();
+    const first = await subscribe('a@x.pt');
+    subs.get(first.subscriptionId).status = 'active';
+    await assert.rejects(
+      subscribe('b@x.pt', { upgradeStore: createRedemptionStore({ memoryOnly: true }) }),
+      { code: 'redeemed' },
+    );
+  });
+
+  it('em pedidos simultâneos só uma subscrição fica por pagar', async () => {
+    const { stripe, subscribe, subs } = setup();
+    const create = stripe.subscriptions.create;
+    stripe.subscriptions.create = async (payload) => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      return create(payload);
+    };
+    await Promise.all([subscribe('a@x.pt'), subscribe('b@x.pt')]);
+    assert.deepEqual([...subs.values()].map((s) => s.status).sort(), ['canceled', 'incomplete']);
+  });
+
+  it('se o pagamento anterior não foi feito, cancela-o e deixa tentar outra vez', async () => {
+    const { subscribe, subs } = setup();
+    const first = await subscribe('a@x.pt');
+    const second = await subscribe('b@x.pt');
+    assert.equal(subs.get(first.subscriptionId).status, 'canceled');
+    assert.equal(subs.get(second.subscriptionId).status, 'incomplete');
+  });
+
+  it('se não conseguir confirmar a subscrição anterior, não dá o crédito', async () => {
+    const { stripe, subscribe, subs } = setup();
+    await subscribe('a@x.pt');
+    stripe.subscriptions.retrieve = async () => { throw new Error('timeout'); };
+    await assert.rejects(subscribe('b@x.pt'), { code: 'upgrade_unavailable' });
+    assert.equal(subs.size, 1);
+  });
+});

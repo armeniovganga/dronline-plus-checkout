@@ -177,7 +177,7 @@ describe('Irlanda sem e com price mensal', () => {
     assert.equal(cfg.requireTermsCheckbox, false);
     assert.equal(cfg.plans.annual.promoCodesEnabled, true);
     assert.equal(cfg.plans.annual.upgradeCreditEnabled, false);
-    const iePromoUrl = await fetch(off.base + '/checkout?plan=annual&promo=UPGRADEPLUS39&utm_source=phonecall');
+    const iePromoUrl = await fetch(off.base + '/checkout?plan=annual&promo=UPGRADEPLUS75&utm_source=phonecall');
     assert.equal(iePromoUrl.status, 200);
     const ieHtml = await iePromoUrl.text();
     assert.match(ieHtml, /id="promo"/);
@@ -230,7 +230,7 @@ describe('Reino Unido', () => {
     assert.equal(cfg.plans.monthly.promoCodesEnabled, false);
     assert.equal(cfg.plans.annual.upgradeCreditEnabled, false);
     assert.equal(cfg.plans.monthly.upgradeCreditEnabled, false);
-    const ukPromoUrl = await fetch(server.base + '/checkout?plan=annual&utm_source=phonecall&promo=UPGRADEPLUS39');
+    const ukPromoUrl = await fetch(server.base + '/checkout?plan=annual&utm_source=phonecall&promo=UPGRADEPLUS59');
     assert.equal(ukPromoUrl.status, 200);
     const ukHtml = await ukPromoUrl.text();
     assert.match(ukHtml, /id="promo"/);

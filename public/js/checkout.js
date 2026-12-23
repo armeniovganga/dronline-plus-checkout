@@ -5,7 +5,8 @@
   var plan = Object.hasOwn(cfg.plans, params.get('plan')) ? cfg.plans[params.get('plan')] : null;
   var promoEnabled = Boolean(plan && plan.promoCodesEnabled);
   var upgradeEnabled = Boolean(plan && plan.upgradeCreditEnabled);
-  var urlUpgradeToken = upgradeEnabled ? String(params.get('upgrade') || '').trim().slice(0, 512) : '';
+  // O tracking.js já tirou o ?upgrade= do URL, antes de o GTM carregar.
+  var urlUpgradeToken = upgradeEnabled ? DRO.upgradeToken : '';
   // Parâmetro principal: promo. Aliases: prefilled_promo_code (Stripe Checkout) e coupon.
   var PROMO_URL_PARAMS = ['promo', 'prefilled_promo_code', 'coupon'];
   function promoCodeFromUrl(searchParams) {

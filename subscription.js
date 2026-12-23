@@ -57,17 +57,32 @@ async function releaseReservation(store, paymentIntentId) {
   if (current?.status === 'reserved') await store.clear(paymentIntentId);
 }
 
-async function cancelIncompleteReservation(stripe, store, paymentIntentId) {
-  const current = store ? await store.get(paymentIntentId) : null;
-  if (!current || current.status !== 'reserved' || !current.subscriptionId) return;
-  if (!stripe.subscriptions?.retrieve) return;
-  try {
-    const previous = await stripe.subscriptions.retrieve(current.subscriptionId);
-    if (previous?.status === 'incomplete' && stripe.subscriptions.cancel) {
-      await stripe.subscriptions.cancel(current.subscriptionId);
+function upgradeError(message, code) {
+  const err = new Error(message);
+  err.statusCode = 400;
+  err.code = code;
+  return err;
+}
+
+// Uso único: antes de voltar a dar o crédito, vê no Stripe o que aconteceu à subscrição anterior.
+// Paga (mesmo que o webhook ainda não tenha chegado) = crédito usado. Por pagar = cancela-se.
+// Se não der para confirmar, recusa: nunca ficam duas subscrições pagáveis com o mesmo crédito.
+async function releasePreviousSubscription(stripe, store, upgrade, messages) {
+  const local = store ? await store.get(upgrade.paymentIntentId) : null;
+  const ids = new Set([local?.subscriptionId, upgrade.reservedSubscriptionId].filter(Boolean));
+  for (const id of ids) {
+    let used = false;
+    try {
+      const previous = await stripe.subscriptions.retrieve(id, { expand: ['latest_invoice'] });
+      const ended = ['canceled', 'incomplete_expired'].includes(previous.status);
+      used = previous.latest_invoice?.status === 'paid' || (!ended && previous.status !== 'incomplete');
+      if (!used && !ended) await stripe.subscriptions.cancel(id);
+    } catch (err) {
+      if (err?.statusCode === 404) continue; // a subscrição anterior já não existe
+      console.error('Crédito da consulta: não foi possível libertar', id, err.message);
+      throw upgradeError(messages?.upgrade_unavailable || 'O crédito da consulta não está disponível neste momento.', 'upgrade_unavailable');
     }
-  } catch {
-    // Se a subscrição anterior já não existir, segue a nova tentativa.
+    if (used) throw upgradeError(messages?.upgrade_used || 'Este crédito da consulta já foi utilizado.', 'redeemed');
   }
 }
 
@@ -123,6 +138,65 @@ export async function createCheckoutSubscription({
   }
 
   let upgrade = null;
+  const create = async () => {
+    try {
+      const customer = await stripe.customers.create({
+        email: cleanEmail,
+        name: typeof name === 'string' ? name.trim().slice(0, 200) || undefined : undefined,
+        metadata: { source: 'checkout-plus' },
+      });
+
+      if (upgrade?.ok && upgrade.discountAmount > 0) {
+        await stripe.invoiceItems.create({
+          customer: customer.id,
+          amount: -upgrade.discountAmount,
+          currency: plan.currency,
+          description: locale?.startsWith('pt') ? 'Crédito da consulta' : 'Consultation credit',
+          discountable: false,
+          ...(automaticTax ? { tax_behavior: 'exclusive' } : {}),
+          metadata: { source: 'checkout-plus-upgrade' },
+        });
+      }
+
+      const discounts = subscriptionDiscounts(resolved);
+      const subscription = await stripe.subscriptions.create({
+        customer: customer.id,
+        items: [{ price: priceId }],
+        payment_behavior: 'default_incomplete',
+        payment_settings: { payment_method_types: paymentMethods, save_default_payment_method: 'on_subscription' },
+        ...(automaticTax ? { automatic_tax: { enabled: true } } : {}),
+        ...(discounts ? { discounts } : {}),
+        metadata: {
+          plan: plan.id,
+          country,
+          source: 'checkout-plus',
+          ...attribution,
+          ...(termsAcceptedAt ? { terms_accepted_at: termsAcceptedAt } : {}),
+          ...(resolved?.ok ? { promo_code: resolved.code } : {}),
+          ...(upgrade?.ok ? { upgrade_credit: '1', upgrade_payment_intent: upgrade.paymentIntentId } : {}),
+        },
+        expand: ['latest_invoice.confirmation_secret', 'pending_setup_intent'],
+      });
+
+      if (upgrade?.ok && upgradeStore) {
+        const result = subscriptionCheckoutResult(subscription);
+        await reserveUpgradeCredit(upgradeStore, upgrade.paymentIntentId, subscription.id);
+        if (result.complete) {
+          await redeemUpgradeCredit(upgradeStore, upgrade.paymentIntentId, subscription.id);
+          await markPaymentIntentUpgrade(billingStripe, upgrade.paymentIntentId, 'redeemed', subscription.id);
+        } else {
+          await markPaymentIntentUpgrade(billingStripe, upgrade.paymentIntentId, 'reserved', subscription.id);
+        }
+        return { ...result, promo: resolved?.ok ? resolved.code : null, upgrade: true };
+      }
+
+      return { ...subscriptionCheckoutResult(subscription), promo: resolved?.ok ? resolved.code : null, upgrade: Boolean(upgrade?.ok) };
+    } catch (err) {
+      if (upgrade?.ok) await releaseReservation(upgradeStore, upgrade.paymentIntentId);
+      throw err;
+    }
+  };
+
   const billingStripe = upgradeStripe || stripe;
   if (upgradeEnabled && submittedUpgrade) {
     const preview = await resolveUpgradeCredit(billingStripe, {
@@ -139,6 +213,8 @@ export async function createCheckoutSubscription({
       err.code = preview.code;
       throw err;
     }
+    // O lock cobre também a criação da subscrição: dois pedidos simultâneos com o mesmo
+    // link não podem ficar ambos com o crédito.
     const apply = async () => {
       upgrade = await resolveUpgradeCredit(billingStripe, {
         token: submittedUpgrade,
@@ -148,18 +224,13 @@ export async function createCheckoutSubscription({
         messages,
         store: upgradeStore,
       });
-      if (!upgrade.ok) {
-        const err = new Error(upgrade.error);
-        err.statusCode = 400;
-        err.code = upgrade.code;
-        throw err;
-      }
-      await cancelIncompleteReservation(billingStripe, upgradeStore, upgrade.paymentIntentId);
+      if (!upgrade.ok) throw upgradeError(upgrade.error, upgrade.code);
+      await releasePreviousSubscription(billingStripe, upgradeStore, upgrade, messages);
       if (upgradeStore) await reserveUpgradeCredit(upgradeStore, upgrade.paymentIntentId);
       await markPaymentIntentUpgrade(billingStripe, upgrade.paymentIntentId, 'reserved');
+      return create();
     };
-    if (upgradeStore?.withLock) await upgradeStore.withLock(preview.paymentIntentId, apply);
-    else await apply();
+    return upgradeStore?.withLock ? upgradeStore.withLock(preview.paymentIntentId, apply) : apply();
   } else if (submittedUpgrade && !upgradeEnabled) {
     const err = new Error(messages?.upgrade_invalid || 'Este link de crédito da consulta não é válido.');
     err.statusCode = 400;
@@ -167,60 +238,5 @@ export async function createCheckoutSubscription({
     throw err;
   }
 
-  try {
-    const customer = await stripe.customers.create({
-      email: cleanEmail,
-      name: typeof name === 'string' ? name.trim().slice(0, 200) || undefined : undefined,
-      metadata: { source: 'checkout-plus' },
-    });
-
-    if (upgrade?.ok && upgrade.discountAmount > 0) {
-      await stripe.invoiceItems.create({
-        customer: customer.id,
-        amount: -upgrade.discountAmount,
-        currency: plan.currency,
-        description: locale?.startsWith('pt') ? 'Crédito da consulta' : 'Consultation credit',
-        discountable: false,
-        ...(automaticTax ? { tax_behavior: 'exclusive' } : {}),
-        metadata: { source: 'checkout-plus-upgrade' },
-      });
-    }
-
-    const discounts = subscriptionDiscounts(resolved);
-    const subscription = await stripe.subscriptions.create({
-      customer: customer.id,
-      items: [{ price: priceId }],
-      payment_behavior: 'default_incomplete',
-      payment_settings: { payment_method_types: paymentMethods, save_default_payment_method: 'on_subscription' },
-      ...(automaticTax ? { automatic_tax: { enabled: true } } : {}),
-      ...(discounts ? { discounts } : {}),
-      metadata: {
-        plan: plan.id,
-        country,
-        source: 'checkout-plus',
-        ...attribution,
-        ...(termsAcceptedAt ? { terms_accepted_at: termsAcceptedAt } : {}),
-        ...(resolved?.ok ? { promo_code: resolved.code } : {}),
-        ...(upgrade?.ok ? { upgrade_credit: '1', upgrade_payment_intent: upgrade.paymentIntentId } : {}),
-      },
-      expand: ['latest_invoice.confirmation_secret', 'pending_setup_intent'],
-    });
-
-    if (upgrade?.ok && upgradeStore) {
-      const result = subscriptionCheckoutResult(subscription);
-      await reserveUpgradeCredit(upgradeStore, upgrade.paymentIntentId, subscription.id);
-      if (result.complete) {
-        await redeemUpgradeCredit(upgradeStore, upgrade.paymentIntentId, subscription.id);
-        await markPaymentIntentUpgrade(billingStripe, upgrade.paymentIntentId, 'redeemed', subscription.id);
-      } else {
-        await markPaymentIntentUpgrade(billingStripe, upgrade.paymentIntentId, 'reserved', subscription.id);
-      }
-      return { ...result, promo: resolved?.ok ? resolved.code : null, upgrade: true };
-    }
-
-    return { ...subscriptionCheckoutResult(subscription), promo: resolved?.ok ? resolved.code : null, upgrade: Boolean(upgrade?.ok) };
-  } catch (err) {
-    if (upgrade?.ok) await releaseReservation(upgradeStore, upgrade.paymentIntentId);
-    throw err;
-  }
+  return create();
 }

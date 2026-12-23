@@ -105,8 +105,8 @@ Nos planos anuais de Portugal, da Irlanda e do Reino Unido (`promoCodesEnabled`)
 
 ```
 https://plus.dronline.pt/checkout?plan=annual&utm_source=phonecall&promo=UPGRADEPLUS39
-https://plus.dronline.ie/checkout?plan=annual&utm_source=phonecall&promo=UPGRADEPLUS39
-https://plus.dronline.uk/checkout?plan=annual&utm_source=phonecall&promo=UPGRADEPLUS39
+https://plus.dronline.ie/checkout?plan=annual&utm_source=phonecall&promo=UPGRADEPLUS75
+https://plus.dronline.uk/checkout?plan=annual&utm_source=phonecall&promo=UPGRADEPLUS59
 ```
 
 O parâmetro principal é **`promo`**. Também são aceites `prefilled_promo_code` (convenção do Stripe Checkout) e `coupon`; se vier mais do que um, ganha `promo`. Os UTMs e restantes parâmetros de atribuição mantêm-se. Um código inválido, expirado ou indisponível mostra o erro no bloco do cupão e o pagamento segue sem desconto.
