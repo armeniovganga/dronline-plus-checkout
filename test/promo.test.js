@@ -58,6 +58,60 @@ describe('validação de promotion codes', () => {
     assert.deepEqual(subscriptionDiscounts(result), [{ promotion_code: 'promo_fixture_plus20' }]);
   });
 
+  it('aceita amount_off em EUR no anual da Irlanda', async () => {
+    const ie = countryConfig('ie');
+    const result = await resolvePromotionCode(createFixtureStripe(), {
+      code: 'EURO2',
+      plan: ie.plans.annual,
+      priceId: 'price_ie_annual_dummy',
+      locale: 'en-IE',
+      messages: ie.t,
+    });
+    assert.equal(result.ok, true);
+    assert.equal(result.amountOff, 200);
+    assert.equal(result.discountAmount, 200);
+    assert.equal(result.amountDue, 14800);
+    assert.equal(result.originalAmount, 15000);
+    assert.match(result.durationMessage, /renewals/);
+  });
+
+  it('aceita percent_off e amount_off em GBP no anual do Reino Unido', async () => {
+    const uk = countryConfig('uk');
+    const pct = await resolvePromotionCode(createFixtureStripe(), {
+      code: 'PLUS20',
+      plan: uk.plans.annual,
+      priceId: 'price_uk_annual_dummy',
+      locale: 'en-GB',
+      messages: uk.t,
+    });
+    assert.equal(pct.ok, true);
+    assert.equal(pct.discountAmount, 2980);
+    assert.equal(pct.amountDue, 11920);
+    assert.match(pct.durationMessage, /first payment only/);
+    assert.match(pct.durationMessage, /£149/);
+
+    const gbp = await resolvePromotionCode(createFixtureStripe(), {
+      code: 'GBPONLY',
+      plan: uk.plans.annual,
+      priceId: 'price_uk_annual_dummy',
+      locale: 'en-GB',
+      messages: uk.t,
+    });
+    assert.equal(gbp.ok, true);
+    assert.equal(gbp.amountOff, 500);
+    assert.equal(gbp.amountDue, 14400);
+
+    const eur = await resolvePromotionCode(createFixtureStripe(), {
+      code: 'EURO2',
+      plan: uk.plans.annual,
+      priceId: 'price_uk_annual_dummy',
+      locale: 'en-GB',
+      messages: uk.t,
+    });
+    assert.equal(eur.ok, false);
+    assert.equal(eur.code, 'currency');
+  });
+
   it('aceita amount_off em EUR no mensal', async () => {
     const result = await resolve('EURO2', monthly);
     assert.equal(result.ok, true);
@@ -110,6 +164,15 @@ describe('textos de duração', () => {
     assert.match(repeating, /4,90/);
     assert.match(forever, /renovações/);
     assert.doesNotMatch(forever, /primeiro pagamento/);
+  });
+
+  it('usa inglês e o preço anual da Irlanda e do Reino Unido', () => {
+    const ieOnce = durationCopy({ duration: 'once', plan: countryConfig('ie').plans.annual, locale: 'en-IE' });
+    assert.match(ieOnce, /first payment only/);
+    assert.match(ieOnce, /€150/);
+    const ukOnce = durationCopy({ duration: 'once', plan: countryConfig('uk').plans.annual, locale: 'en-GB' });
+    assert.match(ukOnce, /first payment only/);
+    assert.match(ukOnce, /£149/);
   });
 });
 
