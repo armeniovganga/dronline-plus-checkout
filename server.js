@@ -59,7 +59,10 @@ const upgradeStore = createRedemptionStore({
   memoryOnly: UPGRADE_FIXTURES,
   seed: UPGRADE_FIXTURES ? { pi_upgrade_redeemed: { status: 'redeemed', subscriptionId: 'sub_fixture_used', at: new Date().toISOString() } } : {},
 });
-const upgradeStripe = UPGRADE_FIXTURES ? createUpgradeFixtureStripe({ store: upgradeStore }) : stripe;
+const upgradeStripe = UPGRADE_FIXTURES ? createUpgradeFixtureStripe({
+  store: upgradeStore,
+  planAmount: PLANS.annual.amount,
+}) : stripe;
 function upgradeEnabledFor(plan) {
   return planAllowsUpgradeCredit(plan, { UPGRADE_TOKEN_SECRET: UPGRADE_SECRET });
 }

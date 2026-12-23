@@ -1,7 +1,7 @@
-// Crédito automático da consulta no checkout anual PT.
+// Crédito automático da consulta no checkout anual (PT, IE e UK).
 // O browser só envia o token assinado (?upgrade=). O servidor verifica o HMAC,
-// lê o PaymentIntent no Stripe e calcula o desconto a partir do valor recebido.
-// O token não leva preço, email nem outros dados pessoais.
+// lê o PaymentIntent no Stripe da conta deste país e calcula o desconto a partir do valor recebido.
+// O token não leva preço, email nem outros dados pessoais. Cada instância usa o seu UPGRADE_TOKEN_SECRET.
 
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -94,7 +94,7 @@ export function isConsultationPayment(paymentIntent) {
   if (paymentIntent.invoice) return false;
   const meta = paymentIntent.metadata || {};
   if (metaValue(meta, 'source') === 'checkout-plus') return false;
-  // Consultas PT: metadata.bookingId, bookingDate, paymentAmount e patient.
+  // Consultas: metadata.bookingId, bookingDate, paymentAmount e patient.
   return Boolean(
     metaValue(meta, 'bookingId')
     || metaValue(meta, 'paymentAmount')
@@ -105,6 +105,16 @@ export function isConsultationPayment(paymentIntent) {
 
 export const DEFAULT_UPGRADE_CHECKOUT_BASE = 'https://plus.dronline.pt';
 export const DEFAULT_UPGRADE_UTM_SOURCE = 'phonecall';
+export const UPGRADE_CHECKOUT_BASES = {
+  pt: 'https://plus.dronline.pt',
+  ie: 'https://plus.dronline.ie',
+  uk: 'https://plus.dronline.uk',
+};
+
+export function upgradeCheckoutBaseForCountry(country) {
+  const code = String(country || '').toLowerCase();
+  return UPGRADE_CHECKOUT_BASES[code] || DEFAULT_UPGRADE_CHECKOUT_BASE;
+}
 
 export function buildUpgradeCheckoutUrl({
   token,
@@ -482,6 +492,38 @@ export function upgradeFixtureCatalog(now = Math.floor(Date.now() / 1000)) {
       created: now - 3600,
       metadata: { source: 'other' },
     }),
+    pi_upgrade_ie_above: fixtureIntent('pi_upgrade_ie_above', {
+      amount: 16000, created: now - 3600,
+      metadata: { bookingId: 'bk_ie_above', bookingDate: '2026-12-20', paymentAmount: '160', patient: 'fixture' },
+    }),
+    pi_upgrade_ie_min: fixtureIntent('pi_upgrade_ie_min', {
+      amount: 14960, created: now - 3600,
+      metadata: { bookingId: 'bk_ie_min', bookingDate: '2026-12-20', paymentAmount: '149.60', patient: 'fixture' },
+    }),
+    pi_upgrade_gbp_ok_3900: fixtureIntent('pi_upgrade_gbp_ok_3900', {
+      amount: 3900, created: now - 3600, pi: { currency: 'gbp' },
+      metadata: { bookingId: 'bk_gbp_ok_3900', bookingDate: '2026-12-20', paymentAmount: '39', patient: 'fixture' },
+    }),
+    pi_upgrade_gbp_expired: fixtureIntent('pi_upgrade_gbp_expired', {
+      amount: 3900, created: now - (11 * day), pi: { currency: 'gbp' },
+      metadata: { bookingId: 'bk_gbp_expired', bookingDate: '2026-12-01', paymentAmount: '39', patient: 'fixture' },
+    }),
+    pi_upgrade_gbp_refunded: fixtureIntent('pi_upgrade_gbp_refunded', {
+      amount: 3900, created: now - 3600, pi: { currency: 'gbp' },
+      metadata: { bookingId: 'bk_gbp_refunded', bookingDate: '2026-12-20', paymentAmount: '39', patient: 'fixture' },
+    }),
+    pi_upgrade_gbp_redeemed: fixtureIntent('pi_upgrade_gbp_redeemed', {
+      amount: 3900, created: now - 3600, pi: { currency: 'gbp' },
+      metadata: { bookingId: 'bk_gbp_used', bookingDate: '2026-12-20', paymentAmount: '39', patient: 'fixture', [REDEEMED_META_KEY]: REDEEMED_META_VALUE },
+    }),
+    pi_upgrade_gbp_above: fixtureIntent('pi_upgrade_gbp_above', {
+      amount: 16000, created: now - 3600, pi: { currency: 'gbp' },
+      metadata: { bookingId: 'bk_gbp_above', bookingDate: '2026-12-20', paymentAmount: '160', patient: 'fixture' },
+    }),
+    pi_upgrade_gbp_min: fixtureIntent('pi_upgrade_gbp_min', {
+      amount: 14880, created: now - 3600, pi: { currency: 'gbp' },
+      metadata: { bookingId: 'bk_gbp_min', bookingDate: '2026-12-20', paymentAmount: '148.80', patient: 'fixture' },
+    }),
   };
   const charges = {
     ch_pi_upgrade_ok_3900: fixtureCharge(intents.pi_upgrade_ok_3900),
@@ -494,11 +536,19 @@ export function upgradeFixtureCatalog(now = Math.floor(Date.now() / 1000)) {
     ch_pi_upgrade_gbp: fixtureCharge(intents.pi_upgrade_gbp),
     ch_pi_upgrade_unpaid: fixtureCharge(intents.pi_upgrade_unpaid),
     ch_pi_upgrade_not_consult: fixtureCharge(intents.pi_upgrade_not_consult),
+    ch_pi_upgrade_ie_above: fixtureCharge(intents.pi_upgrade_ie_above),
+    ch_pi_upgrade_ie_min: fixtureCharge(intents.pi_upgrade_ie_min),
+    ch_pi_upgrade_gbp_ok_3900: fixtureCharge(intents.pi_upgrade_gbp_ok_3900),
+    ch_pi_upgrade_gbp_expired: fixtureCharge(intents.pi_upgrade_gbp_expired),
+    ch_pi_upgrade_gbp_refunded: fixtureCharge(intents.pi_upgrade_gbp_refunded, { amount_refunded: 3900, refunded: true }),
+    ch_pi_upgrade_gbp_redeemed: fixtureCharge(intents.pi_upgrade_gbp_redeemed),
+    ch_pi_upgrade_gbp_above: fixtureCharge(intents.pi_upgrade_gbp_above),
+    ch_pi_upgrade_gbp_min: fixtureCharge(intents.pi_upgrade_gbp_min),
   };
   return { intents, charges };
 }
 
-export function createUpgradeFixtureStripe({ catalog = upgradeFixtureCatalog(), store } = {}) {
+export function createUpgradeFixtureStripe({ catalog = upgradeFixtureCatalog(), store, planAmount = 5880 } = {}) {
   const customers = [];
   const invoiceItems = [];
   const subscriptions = new Map();
@@ -567,7 +617,6 @@ export function createUpgradeFixtureStripe({ catalog = upgradeFixtureCatalog(), 
     subscriptions: {
       async create(payload) {
         const credit = invoiceItems.filter((item) => item.customer === payload.customer).reduce((sum, item) => sum + Number(item.amount || 0), 0);
-        const planAmount = 5880;
         const amountDue = Math.max(0, planAmount + credit);
         const sub = {
           id: `sub_upgrade_${seq++}`,

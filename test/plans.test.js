@@ -36,6 +36,10 @@ describe('planos UK', () => {
     assert.equal(planAllowsPromoCodes(uk.plans.monthly), false);
     assert.equal(planAllowsPromoCodes(ie.plans.annual), true);
     assert.equal(planAllowsPromoCodes(ie.plans.monthly), false);
+    assert.equal(uk.plans.annual.upgradeCreditEnabled, true);
+    assert.equal(uk.plans.monthly.upgradeCreditEnabled, undefined);
+    assert.equal(planAllowsUpgradeCredit(uk.plans.annual, { UPGRADE_TOKEN_SECRET: 'x' }), true);
+    assert.equal(planAllowsUpgradeCredit(uk.plans.monthly, { UPGRADE_TOKEN_SECRET: 'x' }), false);
     assert.equal(uk.t.promo_label, 'Promotion code');
     assert.equal(uk.t.promo_apply, 'Apply');
     assert.equal(uk.t.promo_remove, 'Remove');
@@ -69,7 +73,12 @@ describe('plano mensal da Irlanda', () => {
     assert.equal(ie.t.perk_1, 'Unlimited appointments with your GP (subject to availability and fair use)');
     assert.equal(planAllowsPromoCodes(ie.plans.annual), true);
     assert.equal(planAllowsPromoCodes(ie.plans.monthly), false);
+    assert.equal(ie.plans.annual.upgradeCreditEnabled, true);
+    assert.equal(ie.plans.monthly.upgradeCreditEnabled, undefined);
+    assert.equal(planAllowsUpgradeCredit(ie.plans.annual, { UPGRADE_TOKEN_SECRET: 'x' }), true);
+    assert.equal(planAllowsUpgradeCredit(ie.plans.monthly, { UPGRADE_TOKEN_SECRET: 'x' }), false);
     assert.equal(ie.t.promo_label, 'Promotion code');
+    assert.equal(ie.t.upgrade_credit, 'Consultation credit');
     assert.equal(ie.t.promo_apply, 'Apply');
     assert.equal(ie.t.promo_remove, 'Remove');
   });
@@ -115,8 +124,8 @@ describe('plano mensal de Portugal', () => {
     assert.equal(pt.plans.monthly.upgradeCreditEnabled, undefined);
     assert.equal(planAllowsUpgradeCredit(pt.plans.annual, {}), false);
     assert.equal(planAllowsUpgradeCredit(pt.plans.annual, { UPGRADE_TOKEN_SECRET: 'x' }), true);
-    assert.equal(planAllowsUpgradeCredit(uk.plans.annual, { UPGRADE_TOKEN_SECRET: 'x' }), false);
-    assert.equal(planAllowsUpgradeCredit(ie.plans.annual, { UPGRADE_TOKEN_SECRET: 'x' }), false);
+    assert.equal(planAllowsUpgradeCredit(uk.plans.annual, { UPGRADE_TOKEN_SECRET: 'x' }), true);
+    assert.equal(planAllowsUpgradeCredit(ie.plans.annual, { UPGRADE_TOKEN_SECRET: 'x' }), true);
     assert.equal(pt.t.promo_label, 'Código promocional');
     assert.equal(pt.t.promo_apply, 'Aplicar');
     assert.equal(pt.t.promo_remove, 'Remover');

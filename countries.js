@@ -26,6 +26,8 @@ const UK = {
       intervalLabel: 'year',
       // Códigos promocionais: ligar por plano quando a conta Stripe do país tiver Promotion Codes.
       promoCodesEnabled: true,
+      // Crédito automático da consulta (?upgrade=). Só vale com UPGRADE_TOKEN_SECRET no .env.
+      upgradeCreditEnabled: true,
     },
     monthly: {
       id: 'monthly',
@@ -138,6 +140,8 @@ const IE = {
       intervalLabel: 'year',
       // Códigos promocionais: ligar por plano quando a conta Stripe do país tiver Promotion Codes.
       promoCodesEnabled: true,
+      // Crédito automático da consulta (?upgrade=). Só vale com UPGRADE_TOKEN_SECRET no .env.
+      upgradeCreditEnabled: true,
     },
     // Só fica disponível com STRIPE_PRICE_MONTHLY (ou STRIPE_PRICE_MENSAL) nesta instância.
     // Sem o price id, /checkout?plan=monthly continua a ir para a página Plus.

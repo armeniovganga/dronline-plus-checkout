@@ -12,12 +12,15 @@
 //   node scripts/generate-upgrade-link.js --batch ids.txt
 //   node scripts/generate-upgrade-link.js --batch -   < ids.txt
 //
-// Por omissão o URL fica:
+// Por omissão o URL segue COUNTRY (pt / ie / uk):
 //   https://plus.dronline.pt/checkout?plan=annual&utm_source=phonecall&upgrade=TOKEN
+//   https://plus.dronline.ie/checkout?plan=annual&utm_source=phonecall&upgrade=TOKEN
+//   https://plus.dronline.uk/checkout?plan=annual&utm_source=phonecall&upgrade=TOKEN
 //
 // Sem bookingId nem PaymentIntent na folha do call-center: obter o pi_ no Dashboard
-// Stripe PT (Pagamentos → o pagamento da consulta → ID do PaymentIntent) ou
-// pesquisar metadata.bookingId. Não imprime o segredo.
+// Stripe da conta desse país (Pagamentos → o pagamento da consulta → ID do PaymentIntent)
+// ou pesquisar metadata.bookingId. Não imprime o segredo. Cada país usa o seu
+// UPGRADE_TOKEN_SECRET e a sua STRIPE_SECRET_KEY.
 
 import { readFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
@@ -31,6 +34,7 @@ import {
   DEFAULT_UPGRADE_UTM_SOURCE,
   resolvePaymentIntentId,
   signUpgradeToken,
+  upgradeCheckoutBaseForCountry,
   upgradeFixturesEnabled,
   upgradeSecretFromEnv,
 } from '../upgrade.js';
@@ -48,9 +52,9 @@ function usage(exitCode = 1) {
 
 Opções:
   --pi ID              PaymentIntent da consulta (pi_...)
-  --booking-id ID      metadata.bookingId no Stripe PT
+  --booking-id ID      metadata.bookingId no Stripe deste país
   --batch FICHEIRO     lote; '-' lê stdin
-  --base URL           omissão: ${DEFAULT_UPGRADE_CHECKOUT_BASE}
+  --base URL           omissão: PUBLIC_BASE_URL, senão o checkout de COUNTRY (${DEFAULT_UPGRADE_CHECKOUT_BASE} se COUNTRY estiver vazio)
   --plan annual        omissão: annual
   --utm-source VALOR   omissão: ${DEFAULT_UPGRADE_UTM_SOURCE}
   --json               uma linha JSON por link (url, pi)
@@ -149,7 +153,7 @@ if (args.bookingId || args.batch) {
   if (fixtures) stripe = createUpgradeFixtureStripe();
   else {
     if (!process.env.STRIPE_SECRET_KEY) {
-      console.error('Para resolver bookingId é preciso STRIPE_SECRET_KEY da conta PT.');
+      console.error('Para resolver bookingId é preciso STRIPE_SECRET_KEY da conta Stripe deste país.');
       process.exit(1);
     }
     stripe = new Stripe(process.env.STRIPE_SECRET_KEY, { appInfo: { name: 'dronline-plus-checkout-upgrade-links' } });
@@ -161,7 +165,7 @@ async function linkFor(row) {
   const token = signUpgradeToken(pi, secret);
   const url = buildUpgradeCheckoutUrl({
     token,
-    baseUrl: args.base || process.env.PUBLIC_BASE_URL || DEFAULT_UPGRADE_CHECKOUT_BASE,
+    baseUrl: args.base || process.env.PUBLIC_BASE_URL || upgradeCheckoutBaseForCountry(process.env.COUNTRY),
     plan: args.plan,
     utmSource: args.utmSource,
   });

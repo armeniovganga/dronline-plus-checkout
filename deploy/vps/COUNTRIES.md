@@ -16,7 +16,7 @@ para a página Plus, como antes. O UK mensal não depende desta variável (looku
 Métodos (iguais aos Payment Links): UK cartão + Link; IE cartão + Link + Klarna; PT cartão + Link + Klarna + PayPal,
 com caixa obrigatória de aceitação dos termos (guardada em `metadata.terms_accepted_at`).
 
-No `.env` de Portugal, `UPGRADE_TOKEN_SECRET` liga o crédito automático da consulta no anual (`?upgrade=`). Sem essa variável o checkout PT fica como hoje. UK e IE não usam esta funcionalidade.
+No `.env` de cada país, `UPGRADE_TOKEN_SECRET` liga o crédito automático da consulta no anual (`?upgrade=`). Usar um segredo diferente em UK, IE e PT. Sem essa variável o checkout desse país fica só com `?promo=` no anual.
 
 Webhook de cada conta (sandbox e depois live): `https://plus.dronline.<país>/webhooks/stripe`,
 eventos `invoice.paid` e `customer.subscription.created`; o `whsec_` vai para o `.env` desse país.

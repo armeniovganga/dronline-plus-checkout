@@ -36,8 +36,8 @@ function resolve(pi, extra = {}) {
     token,
     secret: extra.verifySecret !== undefined ? extra.verifySecret : secret,
     plan: extra.plan || annual,
-    locale: 'pt-PT',
-    messages,
+    locale: extra.locale || 'pt-PT',
+    messages: extra.messages || messages,
     store,
     maxAgeDays: extra.maxAgeDays ?? 10,
     now: extra.now,
@@ -153,6 +153,34 @@ describe('elegibilidade e desconto', () => {
     assert.equal(result.ok, false);
     assert.equal(result.code, 'disabled');
   });
+
+  it('desconta a consulta no anual da Irlanda e recusa GBP', async () => {
+    const ie = countryConfig('ie');
+    const ok = await resolve('pi_upgrade_ok_3900', { plan: ie.plans.annual, locale: 'en-IE', messages: ie.t });
+    assert.equal(ok.ok, true);
+    assert.equal(ok.amountDue, 11100);
+    assert.equal(ok.discountAmount, 3900);
+    assert.match(ok.durationMessage, /€150/);
+    const gbp = await resolve('pi_upgrade_gbp_ok_3900', { plan: ie.plans.annual, locale: 'en-IE', messages: ie.t });
+    assert.equal(gbp.ok, false);
+    assert.equal(gbp.code, 'currency');
+  });
+
+  it('desconta a consulta no anual do Reino Unido e recusa EUR', async () => {
+    const uk = countryConfig('uk');
+    const ok = await resolve('pi_upgrade_gbp_ok_3900', { plan: uk.plans.annual, locale: 'en-GB', messages: uk.t });
+    assert.equal(ok.ok, true);
+    assert.equal(ok.amountDue, 11000);
+    assert.equal(ok.discountAmount, 3900);
+    assert.match(ok.durationMessage, /£149/);
+    const eur = await resolve('pi_upgrade_ok_3900', { plan: uk.plans.annual, locale: 'en-GB', messages: uk.t });
+    assert.equal(eur.ok, false);
+    assert.equal(eur.code, 'currency');
+    const capped = await resolve('pi_upgrade_gbp_above', { plan: uk.plans.annual, locale: 'en-GB', messages: uk.t });
+    assert.equal(capped.ok, true);
+    assert.equal(capped.amountDue, 0);
+    assert.equal(capped.discountAmount, 14900);
+  });
 });
 
 describe('lookup por bookingId', () => {
@@ -264,5 +292,14 @@ describe('CLI de links', () => {
     const row = JSON.parse(stdout);
     assert.equal(row.pi, 'pi_upgrade_ok_3900');
     assert.match(row.url, /upgrade=v1\./);
+  });
+
+  it('usa o checkout da Irlanda e do Reino Unido quando COUNTRY o indica', async () => {
+    const ie = await run(['--pi', 'pi_upgrade_ok_3900', '--fixtures'], { COUNTRY: 'ie', PUBLIC_BASE_URL: '' });
+    assert.equal(ie.code, 0, ie.stderr);
+    assert.match(ie.stdout.trim(), /^https:\/\/plus\.dronline\.ie\/checkout\?plan=annual&utm_source=phonecall&upgrade=v1\./);
+    const uk = await run(['--pi', 'pi_upgrade_gbp_ok_3900', '--fixtures'], { COUNTRY: 'uk', PUBLIC_BASE_URL: '' });
+    assert.equal(uk.code, 0, uk.stderr);
+    assert.match(uk.stdout.trim(), /^https:\/\/plus\.dronline\.uk\/checkout\?plan=annual&utm_source=phonecall&upgrade=v1\./);
   });
 });
