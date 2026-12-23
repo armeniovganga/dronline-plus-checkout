@@ -25,7 +25,7 @@ describe('planos UK', () => {
     assert.equal(uk.plans.annual.amount, 14900);
     assert.equal(uk.plans.annual.currency, 'gbp');
     assert.equal(uk.plans.annual.interval, 'year');
-    assert.equal(uk.plans.annual.description, '12 months of access, paid once. Renews automatically at £149 a year.');
+    assert.equal(uk.plans.annual.description, '12 months of access + 2 extra free months. Renews automatically at £149 a year.');
     assert.equal(uk.plans.monthly.amount, 1499);
     assert.equal(uk.plans.monthly.currency, 'gbp');
     assert.equal(uk.plans.monthly.interval, 'month');
@@ -56,7 +56,7 @@ describe('plano mensal da Irlanda', () => {
     assert.equal(ie.plans.annual.amount, 15000);
     assert.equal(ie.plans.annual.currency, 'eur');
     assert.equal(ie.plans.annual.interval, 'year');
-    assert.equal(ie.plans.annual.description, '12 months of cover, paid once. Renews automatically at €150 a year.');
+    assert.equal(ie.plans.annual.description, '12 months of cover + 2 extra free months. Renews automatically at €150 a year.');
     assert.equal(ie.plans.monthly.amount, 1500);
     assert.equal(ie.plans.monthly.currency, 'eur');
     assert.equal(ie.plans.monthly.interval, 'month');
@@ -102,7 +102,7 @@ describe('plano mensal de Portugal', () => {
     assert.equal(pt.plans.annual.currency, 'eur');
     assert.equal(pt.plans.annual.interval, 'year');
     assert.equal(pt.plans.annual.intervalLabel, 'ano');
-    assert.equal(pt.plans.annual.description, '12 meses de acesso, pagos de uma vez. Renova automaticamente a 58,80 € por ano.');
+    assert.equal(pt.plans.annual.description, '12 meses de acesso + 2 meses extra de oferta. Renova automaticamente a 58,80 € por ano.');
     assert.equal(pt.plans.monthly.amount, 490);
     assert.equal(pt.plans.monthly.currency, 'eur');
     assert.equal(pt.plans.monthly.interval, 'month');
