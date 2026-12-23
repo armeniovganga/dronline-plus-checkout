@@ -724,6 +724,19 @@ describe('Reino Unido crédito da consulta (fixtures, sem Stripe live)', () => {
 
     const eur = await preview({ plan: 'annual', token: await tokenFor('pi_upgrade_ok_3900') });
     assert.equal(eur.res.status, 400);
+
+    const online = await preview({ plan: 'annual', token: await tokenFor('pi_upgrade_gbp_online_4500') });
+    assert.equal(online.res.status, 200);
+    assert.equal(online.data.discountAmount, 4500);
+    assert.equal(online.data.amountDue, 10400);
+
+    const shop = await preview({ plan: 'annual', token: await tokenFor('pi_upgrade_gbp_shop_order') });
+    assert.equal(shop.res.status, 400);
+    assert.equal(shop.data.code, 'not_consultation');
+
+    const subscription = await preview({ plan: 'annual', token: await tokenFor('pi_upgrade_subscription') });
+    assert.equal(subscription.res.status, 400);
+    assert.equal(subscription.data.code, 'not_consultation');
   });
 
   it('limita ao preço do plano, trata o mínimo cobrável e recusa o mensal', async () => {

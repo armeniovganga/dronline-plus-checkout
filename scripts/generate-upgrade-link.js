@@ -19,7 +19,7 @@
 //
 // Sem bookingId nem PaymentIntent na folha do call-center: obter o pi_ no Dashboard
 // Stripe da conta desse país (Pagamentos → o pagamento da consulta → ID do PaymentIntent)
-// ou pesquisar metadata.bookingId. Não imprime o segredo. Cada país usa o seu
+// ou pesquisar metadata.bookingId / metadata.bookingIds. Não imprime o segredo. Cada país usa o seu
 // UPGRADE_TOKEN_SECRET e a sua STRIPE_SECRET_KEY.
 
 import { readFile } from 'node:fs/promises';
@@ -52,7 +52,7 @@ function usage(exitCode = 1) {
 
 Opções:
   --pi ID              PaymentIntent da consulta (pi_...)
-  --booking-id ID      metadata.bookingId no Stripe deste país
+  --booking-id ID      metadata.bookingId ou metadata.bookingIds no Stripe deste país
   --batch FICHEIRO     lote; '-' lê stdin
   --base URL           omissão: PUBLIC_BASE_URL, senão o checkout de COUNTRY (${DEFAULT_UPGRADE_CHECKOUT_BASE} se COUNTRY estiver vazio)
   --plan annual        omissão: annual

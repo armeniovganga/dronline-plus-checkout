@@ -123,7 +123,7 @@ https://plus.dronline.uk/checkout?plan=annual&utm_source=phonecall&upgrade=TOKEN
 
 O token é `v1.<paymentIntentId em base64url>.<HMAC-SHA256 em base64url>`, assinado com o `UPGRADE_TOKEN_SECRET` desse país. Não leva preço, email nem nome. O servidor lê o PaymentIntent na conta Stripe desse país e usa o valor líquido recebido (após reembolsos parciais). Sem `UPGRADE_TOKEN_SECRET`, a funcionalidade fica desligada.
 
-Regras: PaymentIntent `succeeded`, moeda do plano (EUR em PT/IE, GBP no UK), consulta (`metadata.bookingId` / `bookingDate` / `paymentAmount` / `patient`), ainda não usado. O checkout não aplica prazo técnico: uma consulta antiga continua a poder ser creditada, uma única vez. Os emails de marketing podem dizer que a oferta dura 10 dias; isso não é verificado no checkout. O desconto vale só na primeira fatura; a renovação volta ao preço anual do país (58,80 €, €150 ou £149). O crédito não ultrapassa o preço do plano. Se o resto ficar abaixo do mínimo cobrável do Stripe, o total de hoje fica 0.
+Regras: PaymentIntent `succeeded`, moeda do plano (EUR em PT/IE, GBP no UK), consulta (`metadata.bookingId` / `bookingIds` / `source=online_booking` / `bookingDate` / `paymentAmount` / `patient`), ainda não usado. Encomendas da loja, payment links Semble e faturas de subscrição Plus continuam a ser recusadas. O checkout não aplica prazo técnico: uma consulta antiga continua a poder ser creditada, uma única vez. Os emails de marketing podem dizer que a oferta dura 10 dias; isso não é verificado no checkout. O desconto vale só na primeira fatura; a renovação volta ao preço anual do país (58,80 €, €150 ou £149). O crédito não ultrapassa o preço do plano. Se o resto ficar abaixo do mínimo cobrável do Stripe, o total de hoje fica 0.
 
 ### Gerar um link (call-center / bot)
 
@@ -143,7 +143,7 @@ Lote (um `pi_...` ou `bookingId` por linha, ou CSV com essas colunas):
 node scripts/generate-upgrade-link.js --batch ids.txt --json
 ```
 
-O URL gerado inclui `plan=annual` e `utm_source=phonecall`. A folha Contactos ainda não tem PaymentIntent nem bookingId: obter o `pi_` no Dashboard Stripe desse país (Pagamentos → o pagamento da consulta → ID) ou acrescentar `bookingId` à folha / CRM.
+O URL gerado inclui `plan=annual` e `utm_source=phonecall`. `--booking-id` procura `metadata.bookingId` e, no online booking UK, `metadata.bookingIds`. A folha Contactos ainda não tem PaymentIntent nem bookingId: obter o `pi_` no Dashboard Stripe desse país (Pagamentos → o pagamento da consulta → ID) ou acrescentar `bookingId` à folha / CRM.
 
 Dica: depois do CVC, carregar em Tab antes de "Pay and subscribe" (o Stripe abre uma caixa opcional do Link que
 desloca o botão).
