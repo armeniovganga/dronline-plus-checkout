@@ -123,7 +123,7 @@ https://plus.dronline.uk/checkout?plan=annual&utm_source=phonecall&upgrade=TOKEN
 
 O token é `v1.<paymentIntentId em base64url>.<HMAC-SHA256 em base64url>`, assinado com o `UPGRADE_TOKEN_SECRET` desse país. Não leva preço, email nem nome. O servidor lê o PaymentIntent na conta Stripe desse país e usa o valor líquido recebido (após reembolsos parciais). Sem `UPGRADE_TOKEN_SECRET`, a funcionalidade fica desligada.
 
-Regras: PaymentIntent `succeeded`, moeda do plano (EUR em PT/IE, GBP no UK), consulta (`metadata.bookingId` / `bookingDate` / `paymentAmount` / `patient`), pago há no máximo 10 dias (`UPGRADE_MAX_AGE_DAYS`), ainda não usado. O desconto vale só na primeira fatura; a renovação volta ao preço anual do país (58,80 €, €150 ou £149). O crédito não ultrapassa o preço do plano. Se o resto ficar abaixo do mínimo cobrável do Stripe, o total de hoje fica 0.
+Regras: PaymentIntent `succeeded`, moeda do plano (EUR em PT/IE, GBP no UK), consulta (`metadata.bookingId` / `bookingDate` / `paymentAmount` / `patient`), ainda não usado. O checkout não aplica prazo técnico: uma consulta antiga continua a poder ser creditada, uma única vez. Os emails de marketing podem dizer que a oferta dura 10 dias; isso não é verificado no checkout. O desconto vale só na primeira fatura; a renovação volta ao preço anual do país (58,80 €, €150 ou £149). O crédito não ultrapassa o preço do plano. Se o resto ficar abaixo do mínimo cobrável do Stripe, o total de hoje fica 0.
 
 ### Gerar um link (call-center / bot)
 
@@ -227,7 +227,6 @@ script. Ele troca os Payment Links pelo checkout e acrescenta os UTMs, gclid e f
 | `STRIPE_PRICE_ANNUAL`, `STRIPE_PRICE_MONTHLY` | `price_…` | Opcionais no UK (há lookup_key). Na Irlanda e em Portugal, `STRIPE_PRICE_MONTHLY` é o que abre `/checkout?plan=monthly` (€15/mês e 4,90 €/mês); vazio = esse URL redireciona para a página Plus. Os nomes antigos `STRIPE_PRICE_ANUAL` / `STRIPE_PRICE_MENSAL` continuam a funcionar. |
 | `STRIPE_AUTOMATIC_TAX` | `true` | Opcional. Liga `automatic_tax` nas subscrições; os preços do Stripe têm de ter `tax_behavior` definido. |
 | `UPGRADE_TOKEN_SECRET` | (vazio) | HMAC do `?upgrade=` nesta instância. Vazio = crédito da consulta desligado. Um segredo por país, só no anual. |
-| `UPGRADE_MAX_AGE_DAYS` | `10` | Dias desde o pagamento da consulta. |
 | `HOST` | vazio (no preview: `127.0.0.1`) | Interface onde a app escuta. Atrás de um proxy no mesmo servidor, usar `127.0.0.1`. |
 | `BASE_PATH` | vazio (no preview: `/dronline-plus`) | Pasta onde a app corre. Todos os links da app são relativos, por isso funciona na raiz ou numa pasta. |
 | `PUBLIC_BASE_URL`, `PORT` | `http://localhost:3000`, `3000` | |

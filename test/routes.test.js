@@ -502,7 +502,7 @@ describe('Portugal crédito da consulta (fixtures, sem Stripe live)', () => {
     assert.equal(promoStill.status, 200);
   });
 
-  it('pré-visualiza um token válido e recusa adulterado, expirado, reembolsado e já usado', async () => {
+  it('pré-visualiza um token válido, aceita consulta antiga e recusa adulterado, reembolsado e já usado', async () => {
     const ok = await preview({ plan: 'annual', token: await tokenFor('pi_upgrade_ok_3900') });
     assert.equal(ok.res.status, 200);
     assert.equal(ok.data.amountDue, 1980);
@@ -512,9 +512,10 @@ describe('Portugal crédito da consulta (fixtures, sem Stripe live)', () => {
     const tampered = await preview({ plan: 'annual', token: (await tokenFor('pi_upgrade_ok_3900')) + 'x' });
     assert.equal(tampered.res.status, 400);
 
-    const expired = await preview({ plan: 'annual', token: await tokenFor('pi_upgrade_expired') });
-    assert.equal(expired.res.status, 400);
-    assert.match(expired.data.error, /expirou/);
+    const older = await preview({ plan: 'annual', token: await tokenFor('pi_upgrade_expired') });
+    assert.equal(older.res.status, 200);
+    assert.equal(older.data.discountAmount, 3900);
+    assert.equal(older.data.amountDue, 1980);
 
     const refunded = await preview({ plan: 'annual', token: await tokenFor('pi_upgrade_refunded') });
     assert.equal(refunded.res.status, 400);
@@ -623,7 +624,7 @@ describe('Irlanda crédito da consulta (fixtures, sem Stripe live)', () => {
     assert.match(html, /id="promo"/);
   });
 
-  it('pré-visualiza o crédito em EUR e recusa token adulterado, expirado e moeda GBP', async () => {
+  it('pré-visualiza o crédito em EUR, aceita consulta antiga e recusa token adulterado e moeda GBP', async () => {
     const ok = await preview({ plan: 'annual', token: await tokenFor('pi_upgrade_ok_3900') });
     assert.equal(ok.res.status, 200);
     assert.equal(ok.data.amountDue, 11100);
@@ -634,9 +635,10 @@ describe('Irlanda crédito da consulta (fixtures, sem Stripe live)', () => {
     const tampered = await preview({ plan: 'annual', token: (await tokenFor('pi_upgrade_ok_3900')) + 'x' });
     assert.equal(tampered.res.status, 400);
 
-    const expired = await preview({ plan: 'annual', token: await tokenFor('pi_upgrade_expired') });
-    assert.equal(expired.res.status, 400);
-    assert.match(expired.data.error, /expired/);
+    const older = await preview({ plan: 'annual', token: await tokenFor('pi_upgrade_expired') });
+    assert.equal(older.res.status, 200);
+    assert.equal(older.data.discountAmount, 3900);
+    assert.equal(older.data.amountDue, 11100);
 
     const gbp = await preview({ plan: 'annual', token: await tokenFor('pi_upgrade_gbp_ok_3900') });
     assert.equal(gbp.res.status, 400);
@@ -704,7 +706,7 @@ describe('Reino Unido crédito da consulta (fixtures, sem Stripe live)', () => {
     assert.match(html, /id="promo"/);
   });
 
-  it('pré-visualiza o crédito em GBP e recusa token adulterado, expirado e moeda EUR', async () => {
+  it('pré-visualiza o crédito em GBP, aceita consulta antiga e recusa token adulterado e moeda EUR', async () => {
     const ok = await preview({ plan: 'annual', token: await tokenFor('pi_upgrade_gbp_ok_3900') });
     assert.equal(ok.res.status, 200);
     assert.equal(ok.data.amountDue, 11000);
@@ -715,9 +717,10 @@ describe('Reino Unido crédito da consulta (fixtures, sem Stripe live)', () => {
     const tampered = await preview({ plan: 'annual', token: (await tokenFor('pi_upgrade_gbp_ok_3900')) + 'x' });
     assert.equal(tampered.res.status, 400);
 
-    const expired = await preview({ plan: 'annual', token: await tokenFor('pi_upgrade_gbp_expired') });
-    assert.equal(expired.res.status, 400);
-    assert.match(expired.data.error, /expired/);
+    const older = await preview({ plan: 'annual', token: await tokenFor('pi_upgrade_gbp_expired') });
+    assert.equal(older.res.status, 200);
+    assert.equal(older.data.discountAmount, 3900);
+    assert.equal(older.data.amountDue, 11000);
 
     const eur = await preview({ plan: 'annual', token: await tokenFor('pi_upgrade_ok_3900') });
     assert.equal(eur.res.status, 400);

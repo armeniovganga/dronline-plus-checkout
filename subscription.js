@@ -92,7 +92,6 @@ export async function createCheckoutSubscription({
   upgradeSecret,
   upgradeStore,
   upgradeStripe,
-  upgradeMaxAgeDays,
 }) {
   const cleanEmail = email.trim();
   const submittedUpgrade = sanitizeUpgradeToken(upgradeToken);
@@ -133,7 +132,6 @@ export async function createCheckoutSubscription({
       locale,
       messages,
       store: upgradeStore,
-      maxAgeDays: upgradeMaxAgeDays,
     });
     if (!preview.ok) {
       const err = new Error(preview.error);
@@ -149,7 +147,6 @@ export async function createCheckoutSubscription({
         locale,
         messages,
         store: upgradeStore,
-        maxAgeDays: upgradeMaxAgeDays,
       });
       if (!upgrade.ok) {
         const err = new Error(upgrade.error);

@@ -39,8 +39,6 @@ function resolve(pi, extra = {}) {
     locale: extra.locale || 'pt-PT',
     messages: extra.messages || messages,
     store,
-    maxAgeDays: extra.maxAgeDays ?? 10,
-    now: extra.now,
   });
 }
 
@@ -100,10 +98,11 @@ describe('elegibilidade e desconto', () => {
     assert.equal(result.code, 'invalid');
   });
 
-  it('recusa consulta com mais de 10 dias', async () => {
+  it('aceita consulta com mais de 10 dias', async () => {
     const result = await resolve('pi_upgrade_expired');
-    assert.equal(result.ok, false);
-    assert.equal(result.code, 'expired');
+    assert.equal(result.ok, true);
+    assert.equal(result.discountAmount, 3900);
+    assert.equal(result.amountDue, 1980);
   });
 
   it('recusa pagamento reembolsado na totalidade', async () => {
@@ -213,7 +212,6 @@ describe('subscrição com crédito da consulta', () => {
       upgradeSecret: secret,
       upgradeStore: store,
       upgradeStripe: stripe,
-      upgradeMaxAgeDays: 10,
     });
     assert.equal(created.clientSecret.startsWith('pi_upgrade_secret_'), true);
     assert.equal(stripe._fixture.invoiceItems[0].amount, -3900);

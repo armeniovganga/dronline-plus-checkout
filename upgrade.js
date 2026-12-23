@@ -10,7 +10,6 @@ import { minChargeAmount } from './promo.js';
 
 export const UPGRADE_URL_PARAM = 'upgrade';
 export const TOKEN_VERSION = 'v1';
-export const DEFAULT_UPGRADE_MAX_AGE_DAYS = 10;
 export const UPGRADE_TOKEN_MAX_LENGTH = 512;
 export const REDEEMED_META_KEY = 'plus_upgrade_status';
 export const REDEEMED_META_VALUE = 'redeemed';
@@ -20,11 +19,6 @@ const PI_RE = /^pi_[A-Za-z0-9_]+$/;
 
 export function upgradeSecretFromEnv(env = process.env) {
   return String(env.UPGRADE_TOKEN_SECRET || '').trim();
-}
-
-export function upgradeMaxAgeDays(env = process.env) {
-  const n = Number(env.UPGRADE_MAX_AGE_DAYS);
-  return Number.isFinite(n) && n > 0 ? n : DEFAULT_UPGRADE_MAX_AGE_DAYS;
 }
 
 export function upgradeFixturesEnabled(env = process.env, testMode = false) {
@@ -332,8 +326,6 @@ export async function resolveUpgradeCredit(stripe, {
   locale,
   messages,
   store,
-  maxAgeDays = DEFAULT_UPGRADE_MAX_AGE_DAYS,
-  now = Date.now(),
   allowReserved = true,
 } = {}) {
   const t = messages || {};
@@ -365,12 +357,6 @@ export async function resolveUpgradeCredit(stripe, {
   const paidAmount = netAmountPaid(paymentIntent, charge);
   if (refunds === 'full' || paidAmount <= 0) {
     return fail(t.upgrade_refunded || invalid, 'refunded');
-  }
-
-  const paidAt = paidAtSeconds(paymentIntent, charge);
-  const maxAgeMs = maxAgeDays * 24 * 60 * 60 * 1000;
-  if (!paidAt || (now - paidAt * 1000) > maxAgeMs) {
-    return fail(t.upgrade_expired || invalid, 'expired');
   }
 
   const local = store ? await store.get(verified.paymentIntentId) : null;

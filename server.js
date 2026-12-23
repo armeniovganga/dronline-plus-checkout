@@ -15,7 +15,6 @@ import {
   resolveUpgradeCredit,
   sanitizeUpgradeToken,
   upgradeFixturesEnabled,
-  upgradeMaxAgeDays,
   upgradeSecretFromEnv,
 } from './upgrade.js';
 
@@ -50,7 +49,6 @@ const stripe = new Stripe(STRIPE_SECRET_KEY, { appInfo: { name: 'dronline-plus-c
 const PROMO_FIXTURES = TEST_MODE && process.env.PROMO_FIXTURES === '1';
 const promoStripe = PROMO_FIXTURES ? createFixtureStripe() : stripe;
 const UPGRADE_SECRET = upgradeSecretFromEnv({ UPGRADE_TOKEN_SECRET });
-const UPGRADE_MAX_AGE_DAYS = upgradeMaxAgeDays();
 const UPGRADE_FIXTURES = upgradeFixturesEnabled(process.env, TEST_MODE);
 const MOUNT = '/' + BASE_PATH.replace(/^\/+|\/+$/g, '');
 const DATA_DIR = path.join(__dirname, 'data');
@@ -262,7 +260,6 @@ app.post('/api/upgrade-credit', async (req, res) => {
       locale: COUNTRY.locale,
       messages: COUNTRY.t,
       store: upgradeStore,
-      maxAgeDays: UPGRADE_MAX_AGE_DAYS,
     });
     if (!resolved.ok) return res.status(400).json({ error: resolved.error, code: resolved.code });
     res.json(publicUpgradeCredit(resolved));
@@ -318,7 +315,6 @@ app.post('/api/subscriptions', async (req, res) => {
       upgradeSecret: UPGRADE_SECRET,
       upgradeStore,
       upgradeStripe,
-      upgradeMaxAgeDays: UPGRADE_MAX_AGE_DAYS,
     });
     res.json({
       subscriptionId: created.subscriptionId,
