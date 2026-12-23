@@ -32,10 +32,13 @@ describe('planos UK inalterados', () => {
     assert.equal(uk.plans.monthly.requiresPriceEnv, undefined);
     assert.deepEqual(uk.paymentMethods, ['card', 'link']);
     assert.equal(uk.requireTermsCheckbox, false);
-    assert.equal(planAllowsPromoCodes(uk.plans.annual), false);
+    assert.equal(planAllowsPromoCodes(uk.plans.annual), true);
     assert.equal(planAllowsPromoCodes(uk.plans.monthly), false);
-    assert.equal(planAllowsPromoCodes(ie.plans.annual), false);
+    assert.equal(planAllowsPromoCodes(ie.plans.annual), true);
     assert.equal(planAllowsPromoCodes(ie.plans.monthly), false);
+    assert.equal(uk.t.promo_label, 'Promotion code');
+    assert.equal(uk.t.promo_apply, 'Apply');
+    assert.equal(uk.t.promo_remove, 'Remove');
   });
 
   it('oferece o mensal mesmo sem STRIPE_PRICE_MONTHLY', () => {
@@ -64,6 +67,11 @@ describe('plano mensal da Irlanda', () => {
     assert.deepEqual(ie.paymentMethods, ['card', 'link', 'klarna']);
     assert.equal(ie.requireTermsCheckbox, false);
     assert.equal(ie.t.perk_1, 'Unlimited appointments with your GP (subject to availability and fair use)');
+    assert.equal(planAllowsPromoCodes(ie.plans.annual), true);
+    assert.equal(planAllowsPromoCodes(ie.plans.monthly), false);
+    assert.equal(ie.t.promo_label, 'Promotion code');
+    assert.equal(ie.t.promo_apply, 'Apply');
+    assert.equal(ie.t.promo_remove, 'Remove');
   });
 
   it('dataLayer: valor 15, moeda EUR, item plus_monthly', () => {

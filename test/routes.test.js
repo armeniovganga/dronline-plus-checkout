@@ -174,16 +174,15 @@ describe('Irlanda sem e com price mensal', () => {
     assert.deepEqual(Object.keys(cfg.plans), ['annual']);
     assert.equal(cfg.plans.annual.amount, 15000);
     assert.equal(cfg.requireTermsCheckbox, false);
-    assert.equal(cfg.plans.annual.promoCodesEnabled, false);
-    const iePromoUrl = await fetch(off.base + '/checkout?plan=annual&promo=PLUS20&utm_source=phonecall');
+    assert.equal(cfg.plans.annual.promoCodesEnabled, true);
+    const iePromoUrl = await fetch(off.base + '/checkout?plan=annual&promo=UPGRADEPLUS75&utm_source=phonecall');
     assert.equal(iePromoUrl.status, 200);
+    const ieHtml = await iePromoUrl.text();
+    assert.match(ieHtml, /id="promo"/);
+    assert.match(ieHtml, /Promotion code/);
+    assert.match(ieHtml, /id="promo-code"/);
     assert.deepEqual(cfg.paymentMethods, ['card', 'link', 'klarna']);
     assert.equal(cfg.locale, 'en-IE');
-    const iePromo = await fetch(off.base + '/api/promo-codes', {
-      method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ plan: 'annual', code: 'PLUS20' }),
-    });
-    assert.equal(iePromo.status, 404);
   });
 
   it('com price, o checkout mensal leva €15 e o anual fica €150', async () => {
@@ -201,6 +200,8 @@ describe('Irlanda sem e com price mensal', () => {
     assert.equal(cfg.plans.annual.amount, 15000);
     assert.equal(cfg.plans.annual.description, '12 months of cover, paid once. Renews automatically at €150 a year.');
     assert.equal(cfg.plans.annual.billingNote, undefined);
+    assert.equal(cfg.plans.annual.promoCodesEnabled, true);
+    assert.equal(cfg.plans.monthly.promoCodesEnabled, false);
   });
 });
 
@@ -222,20 +223,14 @@ describe('Reino Unido', () => {
     assert.equal(cfg.requireTermsCheckbox, false);
     assert.deepEqual(cfg.paymentMethods, ['card', 'link']);
     assert.equal(cfg.locale, 'en-GB');
-    assert.equal(cfg.plans.annual.promoCodesEnabled, false);
+    assert.equal(cfg.plans.annual.promoCodesEnabled, true);
     assert.equal(cfg.plans.monthly.promoCodesEnabled, false);
-    const ukPromoUrl = await fetch(server.base + '/checkout?plan=annual&utm_source=phonecall&promo=UPGRADEPLUS39');
+    const ukPromoUrl = await fetch(server.base + '/checkout?plan=annual&utm_source=phonecall&promo=UPGRADEPLUS59');
     assert.equal(ukPromoUrl.status, 200);
-    const ukPromo = await fetch(server.base + '/api/promo-codes', {
-      method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ plan: 'annual', code: 'PLUS20' }),
-    });
-    assert.equal(ukPromo.status, 404);
-    const ukSub = await fetch(server.base + '/api/subscriptions', {
-      method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ plan: 'annual', email: 'a@b.uk', promoCode: 'PLUS20' }),
-    });
-    assert.equal(ukSub.status, 400);
+    const ukHtml = await ukPromoUrl.text();
+    assert.match(ukHtml, /id="promo"/);
+    assert.match(ukHtml, /Promotion code/);
+    assert.match(ukHtml, /id="promo-code"/);
   });
 });
 
@@ -324,5 +319,139 @@ describe('Portugal códigos promocionais (fixtures, sem Stripe live)', () => {
     assert.equal(full.res.status, 200);
     assert.equal(full.data.amountDue, 0);
     assert.equal(full.data.discountAmount, 5880);
+  });
+});
+
+describe('Irlanda códigos promocionais (fixtures, sem Stripe live)', () => {
+  const server = app({ COUNTRY: 'ie', STRIPE_PRICE_MONTHLY: 'price_ie_monthly_dummy', PROMO_FIXTURES: '1' });
+
+  async function apply(body) {
+    const res = await fetch(server.base + '/api/promo-codes', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    return { res, data: await res.json() };
+  }
+
+  it('aceita percent_off e amount_off no anual e devolve o total sem IDs Stripe', async () => {
+    const pct = await apply({ plan: 'annual', code: '  plus20  ' });
+    assert.equal(pct.res.status, 200);
+    assert.equal(pct.data.code, 'PLUS20');
+    assert.equal(pct.data.percentOff, 20);
+    assert.equal(pct.data.discountAmount, 3000);
+    assert.equal(pct.data.amountDue, 12000);
+    assert.equal(pct.data.duration, 'once');
+    assert.match(pct.data.durationMessage, /first payment only/);
+    assert.match(pct.data.durationMessage, /€150/);
+    assert.equal(pct.data.id, undefined);
+    assert.equal(pct.data.coupon, undefined);
+
+    const amt = await apply({ plan: 'annual', code: 'EURO2' });
+    assert.equal(amt.res.status, 200);
+    assert.equal(amt.data.amountOff, 200);
+    assert.equal(amt.data.amountDue, 14800);
+    assert.equal(amt.data.duration, 'forever');
+    assert.match(amt.data.durationMessage, /renewals/);
+  });
+
+  it('recusa códigos no plano mensal da Irlanda, nas duas APIs', async () => {
+    const monthlyPage = await fetch(server.base + '/checkout?plan=monthly');
+    assert.equal(monthlyPage.status, 200);
+    const cfg = await configOf(server.base);
+    assert.equal(cfg.plans.monthly.promoCodesEnabled, false);
+    assert.equal(cfg.plans.annual.promoCodesEnabled, true);
+
+    const promo = await apply({ plan: 'monthly', code: 'PLUS20' });
+    assert.equal(promo.res.status, 404);
+
+    const sub = await fetch(server.base + '/api/subscriptions', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ plan: 'monthly', email: 'a@b.ie', promoCode: 'PLUS20' }),
+    });
+    assert.equal(sub.status, 400);
+    assert.match((await sub.json()).error, /not valid/);
+  });
+
+  it('recusa código inválido, inativo, expirado e moeda', async () => {
+    for (const code of ['NOPE', 'INACTIVE', 'EXPIRED', 'GBPONLY']) {
+      const { res, data } = await apply({ plan: 'annual', code });
+      assert.equal(res.status, 400, code);
+      assert.match(data.error, /not valid/);
+    }
+  });
+
+  it('descreve o 100% no anual da Irlanda', async () => {
+    const full = await apply({ plan: 'annual', code: 'FULL' });
+    assert.equal(full.res.status, 200);
+    assert.equal(full.data.amountDue, 0);
+    assert.equal(full.data.discountAmount, 15000);
+  });
+});
+
+describe('Reino Unido códigos promocionais (fixtures, sem Stripe live)', () => {
+  const server = app({ COUNTRY: 'uk', STRIPE_PRICE_MONTHLY: 'price_uk_monthly_dummy', PROMO_FIXTURES: '1' });
+
+  async function apply(body) {
+    const res = await fetch(server.base + '/api/promo-codes', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    return { res, data: await res.json() };
+  }
+
+  it('aceita percent_off e amount_off em GBP no anual e devolve o total sem IDs Stripe', async () => {
+    const pct = await apply({ plan: 'annual', code: '  plus20  ' });
+    assert.equal(pct.res.status, 200);
+    assert.equal(pct.data.code, 'PLUS20');
+    assert.equal(pct.data.percentOff, 20);
+    assert.equal(pct.data.discountAmount, 2980);
+    assert.equal(pct.data.amountDue, 11920);
+    assert.equal(pct.data.duration, 'once');
+    assert.match(pct.data.durationMessage, /first payment only/);
+    assert.match(pct.data.durationMessage, /£149/);
+    assert.equal(pct.data.id, undefined);
+    assert.equal(pct.data.coupon, undefined);
+
+    const amt = await apply({ plan: 'annual', code: 'GBPONLY' });
+    assert.equal(amt.res.status, 200);
+    assert.equal(amt.data.amountOff, 500);
+    assert.equal(amt.data.amountDue, 14400);
+  });
+
+  it('recusa códigos no plano mensal do Reino Unido, nas duas APIs', async () => {
+    const monthlyPage = await fetch(server.base + '/checkout?plan=monthly');
+    assert.equal(monthlyPage.status, 200);
+    const cfg = await configOf(server.base);
+    assert.equal(cfg.plans.monthly.promoCodesEnabled, false);
+    assert.equal(cfg.plans.annual.promoCodesEnabled, true);
+
+    const promo = await apply({ plan: 'monthly', code: 'PLUS20' });
+    assert.equal(promo.res.status, 404);
+
+    const sub = await fetch(server.base + '/api/subscriptions', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ plan: 'monthly', email: 'a@b.uk', promoCode: 'PLUS20' }),
+    });
+    assert.equal(sub.status, 400);
+    assert.match((await sub.json()).error, /not valid/);
+  });
+
+  it('recusa código inválido, inativo, expirado e moeda', async () => {
+    for (const code of ['NOPE', 'INACTIVE', 'EXPIRED', 'EURO2']) {
+      const { res, data } = await apply({ plan: 'annual', code });
+      assert.equal(res.status, 400, code);
+      assert.match(data.error, /not valid/);
+    }
+  });
+
+  it('descreve o 100% no anual do Reino Unido', async () => {
+    const full = await apply({ plan: 'annual', code: 'FULL' });
+    assert.equal(full.res.status, 200);
+    assert.equal(full.data.amountDue, 0);
+    assert.equal(full.data.discountAmount, 14900);
   });
 });
