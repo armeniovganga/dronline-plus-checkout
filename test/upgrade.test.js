@@ -11,6 +11,7 @@ import {
   createRedemptionStore,
   createUpgradeFixtureStripe,
   findPaymentIntentByBookingId,
+  isConsultationPayment,
   publicUpgradeCredit,
   resolveUpgradeCredit,
   signUpgradeToken,
@@ -180,6 +181,75 @@ describe('elegibilidade e desconto', () => {
     assert.equal(capped.amountDue, 0);
     assert.equal(capped.discountAmount, 14900);
   });
+
+  it('aceita consultas UK de online booking com bookingIds e source=online_booking', async () => {
+    const uk = countryConfig('uk');
+    const gp45 = await resolve('pi_upgrade_gbp_online_4500', { plan: uk.plans.annual, locale: 'en-GB', messages: uk.t });
+    assert.equal(gp45.ok, true);
+    assert.equal(gp45.creditAmount, 4500);
+    assert.equal(gp45.discountAmount, 4500);
+    assert.equal(gp45.amountDue, 10400);
+    const gp49 = await resolve('pi_upgrade_gbp_online_4900', { plan: uk.plans.annual, locale: 'en-GB', messages: uk.t });
+    assert.equal(gp49.ok, true);
+    assert.equal(gp49.creditAmount, 4900);
+    assert.equal(gp49.amountDue, 10000);
+    const sourceOnly = await resolve('pi_upgrade_gbp_online_source_only', { plan: uk.plans.annual, locale: 'en-GB', messages: uk.t });
+    assert.equal(sourceOnly.ok, true);
+    assert.equal(sourceOnly.discountAmount, 4500);
+  });
+
+  it('recusa encomendas da loja, payment links Semble e faturas de subscrição Plus', async () => {
+    const uk = countryConfig('uk');
+    const shop = await resolve('pi_upgrade_shop_order', { plan: annual, locale: 'en-IE', messages: countryConfig('ie').t });
+    assert.equal(shop.ok, false);
+    assert.equal(shop.code, 'not_consultation');
+    const ukShop = await resolve('pi_upgrade_gbp_shop_order', { plan: uk.plans.annual, locale: 'en-GB', messages: uk.t });
+    assert.equal(ukShop.ok, false);
+    assert.equal(ukShop.code, 'not_consultation');
+    const other = await resolve('pi_upgrade_not_consult');
+    assert.equal(other.ok, false);
+    assert.equal(other.code, 'not_consultation');
+    const paymentLink = await resolve('pi_upgrade_payment_link', { plan: uk.plans.annual, locale: 'en-GB', messages: uk.t });
+    assert.equal(paymentLink.ok, false);
+    assert.equal(paymentLink.code, 'not_consultation');
+    const subscription = await resolve('pi_upgrade_subscription', { plan: uk.plans.annual, locale: 'en-GB', messages: uk.t });
+    assert.equal(subscription.ok, false);
+    assert.equal(subscription.code, 'not_consultation');
+    const renewal = await resolve('pi_upgrade_subscription_update', { plan: uk.plans.annual, locale: 'en-GB', messages: uk.t });
+    assert.equal(renewal.ok, false);
+    assert.equal(renewal.code, 'not_consultation');
+  });
+});
+
+describe('reconhecimento de consulta', () => {
+  it('aceita o metadata clássico e o online booking UK', () => {
+    assert.equal(isConsultationPayment({
+      metadata: { bookingId: 'bk_widget', bookingDate: '2026-12-20', paymentAmount: '49', patient: 'fixture' },
+    }), true);
+    assert.equal(isConsultationPayment({
+      metadata: { source: 'online_booking', bookingIds: 'bk_uk_online_4500', domain: 'https://app.semble.io' },
+    }), true);
+    assert.equal(isConsultationPayment({ metadata: { source: 'online_booking' } }), true);
+    assert.equal(isConsultationPayment({ metadata: { bookingIds: 'bk_only_plural' } }), true);
+  });
+
+  it('recusa loja, payment link, checkout Plus e PaymentIntent de fatura', () => {
+    assert.equal(isConsultationPayment({
+      metadata: { form_id: 'shop_form', form_name: 'Order from DrOnline' },
+    }), false);
+    assert.equal(isConsultationPayment({
+      metadata: { source: 'payment_link', invoice_id: 'inv_semble' },
+    }), false);
+    assert.equal(isConsultationPayment({
+      metadata: { source: 'checkout-plus', bookingId: 'should_not_count' },
+    }), false);
+    assert.equal(isConsultationPayment({
+      invoice: 'in_plus_annual',
+      metadata: { bookingId: 'bk_copied', source: 'online_booking', bookingIds: 'bk_copied' },
+    }), false);
+    assert.equal(isConsultationPayment({ metadata: { source: 'other' } }), false);
+    assert.equal(isConsultationPayment({ metadata: {} }), false);
+  });
 });
 
 describe('lookup por bookingId', () => {
@@ -187,6 +257,14 @@ describe('lookup por bookingId', () => {
     const stripe = createUpgradeFixtureStripe();
     const pi = await findPaymentIntentByBookingId(stripe, 'bk_ok_3900');
     assert.equal(pi.id, 'pi_upgrade_ok_3900');
+  });
+
+  it('encontra a consulta UK pelo bookingIds do online booking', async () => {
+    const stripe = createUpgradeFixtureStripe();
+    const pi = await findPaymentIntentByBookingId(stripe, 'bk_uk_online_4500');
+    assert.equal(pi.id, 'pi_upgrade_gbp_online_4500');
+    const followUp = await findPaymentIntentByBookingId(stripe, 'bk_uk_online_4900');
+    assert.equal(followUp.id, 'pi_upgrade_gbp_online_4900');
   });
 });
 
@@ -290,6 +368,17 @@ describe('CLI de links', () => {
     const row = JSON.parse(stdout);
     assert.equal(row.pi, 'pi_upgrade_ok_3900');
     assert.match(row.url, /upgrade=v1\./);
+  });
+
+  it('gera um URL UK a partir do bookingIds do online booking', async () => {
+    const { code, stdout, stderr } = await run(
+      ['--booking-id', 'bk_uk_online_4500', '--fixtures', '--json'],
+      { COUNTRY: 'uk', PUBLIC_BASE_URL: '' },
+    );
+    assert.equal(code, 0, stderr);
+    const row = JSON.parse(stdout);
+    assert.equal(row.pi, 'pi_upgrade_gbp_online_4500');
+    assert.match(row.url, /^https:\/\/plus\.dronline\.uk\/checkout\?plan=annual&utm_source=phonecall&upgrade=v1\./);
   });
 
   it('usa o checkout da Irlanda e do Reino Unido quando COUNTRY o indica', async () => {

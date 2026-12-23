@@ -84,14 +84,53 @@ function metaValue(meta, key) {
   return typeof v === 'string' ? v.trim() : '';
 }
 
+const NON_CONSULTATION_SOURCES = new Set(['checkout-plus', 'payment_link']);
+
+function addBookingIds(target, raw) {
+  const value = String(raw || '').trim();
+  if (!value) return;
+  if (value.startsWith('[')) {
+    try {
+      const parsed = JSON.parse(value);
+      if (Array.isArray(parsed)) {
+        for (const item of parsed) addBookingIds(target, item);
+        return;
+      }
+    } catch {
+      // Continua com o valor em texto (id único ou lista).
+    }
+  }
+  for (const part of value.split(/[,\s]+/)) {
+    const id = part.trim();
+    if (id) target.add(id);
+  }
+}
+
+// PT/IE e o widget UK usam bookingId. O online booking UK usa bookingIds (plural).
+export function bookingIdsFromPaymentIntent(paymentIntent) {
+  const ids = new Set();
+  const meta = paymentIntent?.metadata || {};
+  addBookingIds(ids, metaValue(meta, 'bookingId'));
+  addBookingIds(ids, metaValue(meta, 'bookingIds'));
+  return [...ids];
+}
+
+export function paymentIntentHasBookingId(paymentIntent, bookingId) {
+  const id = String(bookingId || '').trim();
+  return Boolean(id) && bookingIdsFromPaymentIntent(paymentIntent).includes(id);
+}
+
 export function isConsultationPayment(paymentIntent) {
   if (!paymentIntent || typeof paymentIntent !== 'object') return false;
   if (paymentIntent.invoice) return false;
   const meta = paymentIntent.metadata || {};
-  if (metaValue(meta, 'source') === 'checkout-plus') return false;
-  // Consultas: metadata.bookingId, bookingDate, paymentAmount e patient.
+  const source = metaValue(meta, 'source');
+  if (NON_CONSULTATION_SOURCES.has(source)) return false;
+  // Consultas: bookingId (PT/IE/widget UK), bookingIds e source=online_booking (UK),
+  // ou os campos clássicos bookingDate / paymentAmount / patient.
   return Boolean(
-    metaValue(meta, 'bookingId')
+    bookingIdsFromPaymentIntent(paymentIntent).length
+    || source === 'online_booking'
     || metaValue(meta, 'paymentAmount')
     || metaValue(meta, 'bookingDate')
     || metaValue(meta, 'patient'),
@@ -138,14 +177,32 @@ export async function findPaymentIntentByBookingId(stripe, bookingId) {
   }
   let matches = [];
   if (stripe.paymentIntents.search) {
-    const found = await stripe.paymentIntents.search({
-      query: `metadata['bookingId']:'${escapeSearchValue(id)}'`,
-      limit: 20,
-    });
-    matches = found.data || [];
+    const escaped = escapeSearchValue(id);
+    const [bySingular, byPlural] = await Promise.all([
+      stripe.paymentIntents.search({
+        query: `metadata['bookingId']:'${escaped}'`,
+        limit: 20,
+      }),
+      stripe.paymentIntents.search({
+        query: `metadata['bookingIds']:'${escaped}'`,
+        limit: 20,
+      }),
+    ]);
+    const seen = new Set();
+    for (const pi of [...(bySingular.data || []), ...(byPlural.data || [])]) {
+      if (!pi?.id || seen.has(pi.id)) continue;
+      seen.add(pi.id);
+      matches.push(pi);
+    }
+    matches = matches.filter((pi) => paymentIntentHasBookingId(pi, id));
+    // bookingIds pode trazer vários ids; a Search API só faz igualdade exacta.
+    if (!matches.length && stripe.paymentIntents.list) {
+      const found = await stripe.paymentIntents.list({ limit: 100 });
+      matches = (found.data || []).filter((pi) => paymentIntentHasBookingId(pi, id));
+    }
   } else if (stripe.paymentIntents.list) {
     const found = await stripe.paymentIntents.list({ limit: 100 });
-    matches = (found.data || []).filter((pi) => metaValue(pi.metadata, 'bookingId') === id);
+    matches = (found.data || []).filter((pi) => paymentIntentHasBookingId(pi, id));
   }
   const succeeded = matches.filter((pi) => pi.status === 'succeeded');
   const pool = succeeded.length ? succeeded : matches;
@@ -481,6 +538,38 @@ export function upgradeFixtureCatalog(now = Math.floor(Date.now() / 1000)) {
       created: now - 3600,
       metadata: { source: 'other' },
     }),
+    pi_upgrade_gbp_online_4500: fixtureIntent('pi_upgrade_gbp_online_4500', {
+      amount: 4500, created: now - 3600, pi: { currency: 'gbp' },
+      metadata: { source: 'online_booking', bookingIds: 'bk_uk_online_4500', domain: 'https://app.semble.io' },
+    }),
+    pi_upgrade_gbp_online_4900: fixtureIntent('pi_upgrade_gbp_online_4900', {
+      amount: 4900, created: now - 3600, pi: { currency: 'gbp' },
+      metadata: { source: 'online_booking', bookingIds: 'bk_uk_online_4900', domain: 'https://app.semble.io', storeCardDetails: 'true' },
+    }),
+    pi_upgrade_gbp_online_source_only: fixtureIntent('pi_upgrade_gbp_online_source_only', {
+      amount: 4500, created: now - 3600, pi: { currency: 'gbp' },
+      metadata: { source: 'online_booking' },
+    }),
+    pi_upgrade_shop_order: fixtureIntent('pi_upgrade_shop_order', {
+      amount: 2500, created: now - 3600,
+      metadata: { form_id: 'shop_form', form_name: 'Order from DrOnline', payment_id: 'pay_shop' },
+    }),
+    pi_upgrade_gbp_shop_order: fixtureIntent('pi_upgrade_gbp_shop_order', {
+      amount: 2500, created: now - 3600, pi: { currency: 'gbp' },
+      metadata: { form_id: 'shop_form', form_name: 'Order from DrOnline', payment_id: 'pay_shop' },
+    }),
+    pi_upgrade_payment_link: fixtureIntent('pi_upgrade_payment_link', {
+      amount: 9905, created: now - 3600, pi: { currency: 'gbp' },
+      metadata: { source: 'payment_link', domain: 'https://app.semble.io', invoice_id: 'inv_semble' },
+    }),
+    pi_upgrade_subscription: fixtureIntent('pi_upgrade_subscription', {
+      amount: 14900, created: now - 3600, pi: { currency: 'gbp', invoice: 'in_plus_annual' },
+      metadata: { source: 'checkout-plus', plan: 'annual' },
+    }),
+    pi_upgrade_subscription_update: fixtureIntent('pi_upgrade_subscription_update', {
+      amount: 2900, created: now - 3600, pi: { currency: 'gbp' },
+      metadata: {},
+    }),
     pi_upgrade_ie_above: fixtureIntent('pi_upgrade_ie_above', {
       amount: 16000, created: now - 3600,
       metadata: { bookingId: 'bk_ie_above', bookingDate: '2026-12-20', paymentAmount: '160', patient: 'fixture' },
@@ -525,6 +614,14 @@ export function upgradeFixtureCatalog(now = Math.floor(Date.now() / 1000)) {
     ch_pi_upgrade_gbp: fixtureCharge(intents.pi_upgrade_gbp),
     ch_pi_upgrade_unpaid: fixtureCharge(intents.pi_upgrade_unpaid),
     ch_pi_upgrade_not_consult: fixtureCharge(intents.pi_upgrade_not_consult),
+    ch_pi_upgrade_gbp_online_4500: fixtureCharge(intents.pi_upgrade_gbp_online_4500),
+    ch_pi_upgrade_gbp_online_4900: fixtureCharge(intents.pi_upgrade_gbp_online_4900),
+    ch_pi_upgrade_gbp_online_source_only: fixtureCharge(intents.pi_upgrade_gbp_online_source_only),
+    ch_pi_upgrade_shop_order: fixtureCharge(intents.pi_upgrade_shop_order),
+    ch_pi_upgrade_gbp_shop_order: fixtureCharge(intents.pi_upgrade_gbp_shop_order),
+    ch_pi_upgrade_payment_link: fixtureCharge(intents.pi_upgrade_payment_link),
+    ch_pi_upgrade_subscription: fixtureCharge(intents.pi_upgrade_subscription),
+    ch_pi_upgrade_subscription_update: fixtureCharge(intents.pi_upgrade_subscription_update),
     ch_pi_upgrade_ie_above: fixtureCharge(intents.pi_upgrade_ie_above),
     ch_pi_upgrade_ie_min: fixtureCharge(intents.pi_upgrade_ie_min),
     ch_pi_upgrade_gbp_ok_3900: fixtureCharge(intents.pi_upgrade_gbp_ok_3900),
@@ -569,9 +666,14 @@ export function createUpgradeFixtureStripe({ catalog = upgradeFixtureCatalog(), 
         return found;
       },
       async search({ query } = {}) {
-        const m = String(query || '').match(/metadata\['bookingId'\]:'([^']*)'/);
-        const bookingId = m ? m[1] : '';
-        const data = Object.values(catalog.intents).filter((pi) => (pi.metadata?.bookingId || '') === bookingId);
+        const m = String(query || '').match(/metadata\['(bookingIds?)'\]:'([^']*)'/);
+        const key = m ? m[1] : '';
+        const bookingId = m ? m[2] : '';
+        const data = Object.values(catalog.intents).filter((pi) => {
+          if (!bookingId) return false;
+          if (key === 'bookingIds') return paymentIntentHasBookingId(pi, bookingId) && Boolean(pi.metadata?.bookingIds);
+          return (pi.metadata?.bookingId || '') === bookingId;
+        });
         return { data };
       },
       async list() {
