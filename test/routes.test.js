@@ -142,7 +142,7 @@ describe('Portugal com STRIPE_PRICE_MONTHLY', () => {
     assert.equal(cfg.plans.monthly.billingNote.includes('4,90 €/mês'), false);
     assert.equal(cfg.plans.annual.amount, 5880);
     assert.equal(cfg.plans.annual.billingNote, undefined);
-    assert.equal(cfg.plans.annual.description, '12 meses de acesso, pagos de uma vez. Renova automaticamente a 58,80 € por ano.');
+    assert.equal(cfg.plans.annual.description, '12 meses de acesso + 2 meses extra de oferta. Renova automaticamente a 58,80 € por ano.');
     assert.equal(cfg.plans.annual.promoCodesEnabled, true);
     assert.equal(cfg.plans.monthly.promoCodesEnabled, false);
   });
@@ -200,7 +200,7 @@ describe('Irlanda sem e com price mensal', () => {
     assert.match(cfg.plans.monthly.billingNote, /Monthly billing/);
     assert.match(cfg.plans.monthly.billingNote, /€150 a year, paid once/);
     assert.equal(cfg.plans.annual.amount, 15000);
-    assert.equal(cfg.plans.annual.description, '12 months of cover, paid once. Renews automatically at €150 a year.');
+    assert.equal(cfg.plans.annual.description, '12 months of cover + 2 extra free months. Renews automatically at €150 a year.');
     assert.equal(cfg.plans.annual.billingNote, undefined);
     assert.equal(cfg.plans.annual.promoCodesEnabled, true);
     assert.equal(cfg.plans.monthly.promoCodesEnabled, false);

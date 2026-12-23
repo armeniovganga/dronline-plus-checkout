@@ -18,7 +18,7 @@ const UK = {
     annual: {
       id: 'annual',
       name: 'Dr.Online Plus, pay upfront',
-      description: '12 months of access, paid once. Renews automatically at £149 a year.',
+      description: '12 months of access + 2 extra free months. Renews automatically at £149 a year.',
       lookupKey: 'dronline_plus_uk_upfront_v1',
       amount: 14900, // pence
       currency: 'gbp',
@@ -132,7 +132,7 @@ const IE = {
     annual: {
       id: 'annual',
       name: 'Dr.Online Plus, annual plan',
-      description: '12 months of cover, paid once. Renews automatically at €150 a year.',
+      description: '12 months of cover + 2 extra free months. Renews automatically at €150 a year.',
       lookupKey: 'dronline_plus_ie_annual_v1',
       amount: 15000, // cent
       currency: 'eur',
@@ -183,7 +183,7 @@ const PT = {
     annual: {
       id: 'annual',
       name: 'Dr.Online Plus, plano anual',
-      description: '12 meses de acesso, pagos de uma vez. Renova automaticamente a 58,80 € por ano.',
+      description: '12 meses de acesso + 2 meses extra de oferta. Renova automaticamente a 58,80 € por ano.',
       lookupKey: 'dronline_plus_pt_annual_v1',
       amount: 5880, // cêntimos
       currency: 'eur',
