@@ -27,7 +27,7 @@ export function offeredPlans(plans = PLANS, env = process.env) {
 }
 
 // Códigos promocionais ligam-se por plano (promoCodesEnabled). Sem a flag, o checkout
-// desse plano não mostra o campo e a API recusa o código. IE/UK e o mensal PT ficam desligados.
+// desse plano não mostra o campo e a API recusa o código. Os planos mensais ficam desligados.
 export function planAllowsPromoCodes(plan) {
   return Boolean(plan?.promoCodesEnabled);
 }

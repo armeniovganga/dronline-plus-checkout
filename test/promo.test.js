@@ -233,14 +233,14 @@ describe('revalidação no servidor ao criar a subscrição', () => {
           return {
             id: 'sub_uk',
             status: 'incomplete',
-            latest_invoice: { confirmation_secret: { client_secret: 'pi_uk' }, amount_due: 14900, status: 'open' },
+            latest_invoice: { confirmation_secret: { client_secret: 'pi_uk' }, amount_due: 1499, status: 'open' },
           };
         },
       },
     };
     await createCheckoutSubscription({
       stripe,
-      plan: countryConfig('uk').plans.annual,
+      plan: countryConfig('uk').plans.monthly,
       priceId: 'price_uk',
       email: 'a@b.uk',
       promoCode: 'PLUS20',

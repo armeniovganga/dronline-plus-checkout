@@ -24,6 +24,8 @@ const UK = {
       currency: 'gbp',
       interval: 'year',
       intervalLabel: 'year',
+      // Códigos promocionais: ligar por plano quando a conta Stripe do país tiver Promotion Codes.
+      promoCodesEnabled: true,
     },
     monthly: {
       id: 'monthly',
@@ -126,6 +128,8 @@ const IE = {
       currency: 'eur',
       interval: 'year',
       intervalLabel: 'year',
+      // Códigos promocionais: ligar por plano quando a conta Stripe do país tiver Promotion Codes.
+      promoCodesEnabled: true,
     },
     // Só fica disponível com STRIPE_PRICE_MONTHLY (ou STRIPE_PRICE_MENSAL) nesta instância.
     // Sem o price id, /checkout?plan=monthly continua a ir para a página Plus.
