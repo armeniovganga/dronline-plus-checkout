@@ -137,6 +137,102 @@ export function isConsultationPayment(paymentIntent) {
   );
 }
 
+// O Stripe das consultas PT/IE/UK não grava a especialidade no metadata.
+// O tipo vai na description: "Nome - Tipo de consulta - Data".
+const CONSULTATION_TYPE_META_KEYS = [
+  'appointmentType', 'appointment_type', 'consultationType', 'consultation_type',
+  'specialty', 'speciality', 'service', 'product', 'appointment', 'consultation',
+];
+
+const PLUS_GP_ALLOWLIST = [
+  /\bclinica geral\b/,
+  /\bmedicina geral\b/,
+  /\bgeneral medicine\b/,
+  /\bfamily medicine\b/,
+  /\bfamily doctor\b/,
+  /\bmedico de familia\b/,
+  /\bgeneral gp\b/,
+  /\bonline doctor consultation\b/,
+  /\bconsulta medica urgente\b/,
+  /\burgent gp\b/,
+  /\bfollow up gp\b/,
+  /\bgp\b/,
+];
+
+// Especialidades e produtos fora do Plus. Correm antes da allowlist para recusar
+// nomes como "Dermatology GP Appointment" ou "Pediatric Video Consultation (GP)".
+const NON_PLUS_SPECIALTY_PATTERNS = [
+  /\bperda de peso\b/, /\bemagrecimento\b/, /\bweight loss\b/, /\bweight management\b/,
+  /\badhd\b/,
+  /\bpsicolog/, /\bpsycholog/,
+  /\bnutricao\b/, /\bnutricion/, /\bnutrition/, /\bdietitian\b/, /\bdietetic/,
+  /\bpsiquiat/, /\bpsychiatr/,
+  /\bdermatolog/, /\bconsulta da pele\b/,
+  /\bpediatr/, /\bpaediatr/, /\binfantil\b/, /\bchildren\b/,
+  /\bendocrin/, /\bneuros?log/, /\bneurolog/,
+  /\bviajante\b/, /\btravel(?:ler)? clinic\b/,
+  /\batestado\b/, /\bbaixa medica\b/, /\bsick leave\b/, /\bsick note\b/,
+  /\brenovacao de tratamento\b/, /\bprescription renewal\b/,
+  /\brequisicao de exames\b/,
+  /\bself referral\b/,
+  /\bcontraception\b/, /\btreatment\b/, /\btratamento\b/,
+];
+
+export function normalizeConsultationText(value) {
+  return String(value || '')
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+export function appointmentTypeFromDescription(description) {
+  const raw = String(description || '').trim();
+  if (!raw) return '';
+  const parts = raw.split(/\s+-\s+/).map((part) => part.trim()).filter(Boolean);
+  if (parts.length >= 3) return parts[1];
+  if (parts.length === 2) return parts[0].length <= 80 ? parts[1] : parts[0];
+  return raw;
+}
+
+function consultationTypeCandidates(paymentIntent, charge) {
+  const meta = paymentIntent?.metadata || {};
+  const values = [];
+  for (const key of CONSULTATION_TYPE_META_KEYS) {
+    const value = metaValue(meta, key);
+    if (value) values.push(value);
+  }
+  const fromPayment = appointmentTypeFromDescription(paymentIntent?.description);
+  if (fromPayment) values.push(fromPayment);
+  const fromCharge = appointmentTypeFromDescription(charge?.description);
+  if (fromCharge) values.push(fromCharge);
+  return values;
+}
+
+function consultationEligibilityText(paymentIntent, charge) {
+  const meta = paymentIntent?.metadata || {};
+  return [
+    ...consultationTypeCandidates(paymentIntent, charge),
+    metaValue(meta, 'landing_path'),
+    metaValue(meta, 'landingPath'),
+  ].filter(Boolean).join(' ');
+}
+
+export function consultationTypeLabel(paymentIntent, charge) {
+  return consultationTypeCandidates(paymentIntent, charge)[0] || '';
+}
+
+export function isPlusGpConsultation(paymentIntent, charge) {
+  const type = consultationTypeLabel(paymentIntent, charge);
+  if (!type) return false;
+  const haystack = normalizeConsultationText(consultationEligibilityText(paymentIntent, charge));
+  if (!haystack) return false;
+  if (NON_PLUS_SPECIALTY_PATTERNS.some((pattern) => pattern.test(haystack))) return false;
+  const normalizedType = normalizeConsultationText(type);
+  return PLUS_GP_ALLOWLIST.some((pattern) => pattern.test(normalizedType));
+}
+
 export const DEFAULT_UPGRADE_CHECKOUT_BASE = 'https://plus.dronline.pt';
 export const DEFAULT_UPGRADE_UTM_SOURCE = 'phonecall';
 export const UPGRADE_CHECKOUT_BASES = {
@@ -410,6 +506,9 @@ export async function resolveUpgradeCredit(stripe, {
   if (!isConsultationPayment(paymentIntent)) {
     return fail(t.upgrade_not_consultation || invalid, 'not_consultation');
   }
+  if (!isPlusGpConsultation(paymentIntent, charge)) {
+    return fail(t.upgrade_not_eligible || invalid, 'not_eligible');
+  }
 
   const refunds = refundState(paymentIntent, charge);
   const paidAmount = netAmountPaid(paymentIntent, charge);
@@ -466,6 +565,10 @@ export async function redeemUpgradeCredit(store, paymentIntentId, subscriptionId
   });
 }
 
+const FIXTURE_GP_DESCRIPTION_PT = 'Fixture Patient - Consulta Clínica Geral / Check Up (Adultos) - Sun Dec 20 2026 10:00:00 GMT+0000';
+const FIXTURE_GP_DESCRIPTION_IE = 'Fixture Patient - Online Doctor Consultation (GP) - Sun Dec 20 2026 10:00:00 GMT+0000';
+const FIXTURE_GP_DESCRIPTION_UK = 'Fixture Patient - General GP Video Appointment - Sun Dec 20 2026 10:00:00 GMT+0000';
+
 function fixtureIntent(id, extra = {}) {
   const now = Math.floor(Date.now() / 1000);
   return {
@@ -478,6 +581,7 @@ function fixtureIntent(id, extra = {}) {
     created: extra.created ?? now - 3600,
     invoice: extra.invoice ?? null,
     latest_charge: extra.latest_charge ?? `ch_${id}`,
+    description: extra.description ?? FIXTURE_GP_DESCRIPTION_PT,
     metadata: extra.metadata ?? { bookingId: 'bk_fixture', paymentAmount: String((extra.amount ?? 3900) / 100) },
     ...extra.pi,
   };
@@ -495,6 +599,7 @@ function fixtureCharge(intent, extra = {}) {
     currency: intent.currency,
     created: intent.created,
     payment_intent: intent.id,
+    description: intent.description || '',
   };
 }
 
@@ -531,7 +636,7 @@ export function upgradeFixtureCatalog(now = Math.floor(Date.now() / 1000)) {
       amount: 5840, created: now - 3600,
       metadata: { bookingId: 'bk_min', bookingDate: '2026-12-20', paymentAmount: '58.40', patient: 'fixture' },
     }),
-    pi_upgrade_gbp: fixtureIntent('pi_upgrade_gbp', { amount: 3900, created: now - 3600, pi: { currency: 'gbp' } }),
+    pi_upgrade_gbp: fixtureIntent('pi_upgrade_gbp', { amount: 3900, created: now - 3600, description: FIXTURE_GP_DESCRIPTION_UK, pi: { currency: 'gbp' } }),
     pi_upgrade_unpaid: fixtureIntent('pi_upgrade_unpaid', { amount: 3900, created: now - 3600, pi: { status: 'requires_payment_method', amount_received: 0 } }),
     pi_upgrade_not_consult: fixtureIntent('pi_upgrade_not_consult', {
       amount: 3900,
@@ -539,15 +644,15 @@ export function upgradeFixtureCatalog(now = Math.floor(Date.now() / 1000)) {
       metadata: { source: 'other' },
     }),
     pi_upgrade_gbp_online_4500: fixtureIntent('pi_upgrade_gbp_online_4500', {
-      amount: 4500, created: now - 3600, pi: { currency: 'gbp' },
+      amount: 4500, created: now - 3600, description: FIXTURE_GP_DESCRIPTION_UK, pi: { currency: 'gbp' },
       metadata: { source: 'online_booking', bookingIds: 'bk_uk_online_4500', domain: 'https://app.semble.io' },
     }),
     pi_upgrade_gbp_online_4900: fixtureIntent('pi_upgrade_gbp_online_4900', {
-      amount: 4900, created: now - 3600, pi: { currency: 'gbp' },
+      amount: 4900, created: now - 3600, description: 'Fixture Patient - Follow up GP appointment - 15 mins - Sun Dec 20 2026 10:00:00 GMT+0000', pi: { currency: 'gbp' },
       metadata: { source: 'online_booking', bookingIds: 'bk_uk_online_4900', domain: 'https://app.semble.io', storeCardDetails: 'true' },
     }),
     pi_upgrade_gbp_online_source_only: fixtureIntent('pi_upgrade_gbp_online_source_only', {
-      amount: 4500, created: now - 3600, pi: { currency: 'gbp' },
+      amount: 4500, created: now - 3600, description: FIXTURE_GP_DESCRIPTION_UK, pi: { currency: 'gbp' },
       metadata: { source: 'online_booking' },
     }),
     pi_upgrade_shop_order: fixtureIntent('pi_upgrade_shop_order', {
@@ -571,36 +676,98 @@ export function upgradeFixtureCatalog(now = Math.floor(Date.now() / 1000)) {
       metadata: {},
     }),
     pi_upgrade_ie_above: fixtureIntent('pi_upgrade_ie_above', {
-      amount: 16000, created: now - 3600,
+      amount: 16000, created: now - 3600, description: FIXTURE_GP_DESCRIPTION_IE,
       metadata: { bookingId: 'bk_ie_above', bookingDate: '2026-12-20', paymentAmount: '160', patient: 'fixture' },
     }),
     pi_upgrade_ie_min: fixtureIntent('pi_upgrade_ie_min', {
-      amount: 14960, created: now - 3600,
+      amount: 14960, created: now - 3600, description: FIXTURE_GP_DESCRIPTION_IE,
       metadata: { bookingId: 'bk_ie_min', bookingDate: '2026-12-20', paymentAmount: '149.60', patient: 'fixture' },
     }),
     pi_upgrade_gbp_ok_3900: fixtureIntent('pi_upgrade_gbp_ok_3900', {
-      amount: 3900, created: now - 3600, pi: { currency: 'gbp' },
+      amount: 3900, created: now - 3600, description: FIXTURE_GP_DESCRIPTION_UK, pi: { currency: 'gbp' },
       metadata: { bookingId: 'bk_gbp_ok_3900', bookingDate: '2026-12-20', paymentAmount: '39', patient: 'fixture' },
     }),
     pi_upgrade_gbp_expired: fixtureIntent('pi_upgrade_gbp_expired', {
-      amount: 3900, created: now - (11 * day), pi: { currency: 'gbp' },
+      amount: 3900, created: now - (11 * day), description: FIXTURE_GP_DESCRIPTION_UK, pi: { currency: 'gbp' },
       metadata: { bookingId: 'bk_gbp_expired', bookingDate: '2026-12-01', paymentAmount: '39', patient: 'fixture' },
     }),
     pi_upgrade_gbp_refunded: fixtureIntent('pi_upgrade_gbp_refunded', {
-      amount: 3900, created: now - 3600, pi: { currency: 'gbp' },
+      amount: 3900, created: now - 3600, description: FIXTURE_GP_DESCRIPTION_UK, pi: { currency: 'gbp' },
       metadata: { bookingId: 'bk_gbp_refunded', bookingDate: '2026-12-20', paymentAmount: '39', patient: 'fixture' },
     }),
     pi_upgrade_gbp_redeemed: fixtureIntent('pi_upgrade_gbp_redeemed', {
-      amount: 3900, created: now - 3600, pi: { currency: 'gbp' },
+      amount: 3900, created: now - 3600, description: FIXTURE_GP_DESCRIPTION_UK, pi: { currency: 'gbp' },
       metadata: { bookingId: 'bk_gbp_used', bookingDate: '2026-12-20', paymentAmount: '39', patient: 'fixture', [REDEEMED_META_KEY]: REDEEMED_META_VALUE },
     }),
     pi_upgrade_gbp_above: fixtureIntent('pi_upgrade_gbp_above', {
-      amount: 16000, created: now - 3600, pi: { currency: 'gbp' },
+      amount: 16000, created: now - 3600, description: FIXTURE_GP_DESCRIPTION_UK, pi: { currency: 'gbp' },
       metadata: { bookingId: 'bk_gbp_above', bookingDate: '2026-12-20', paymentAmount: '160', patient: 'fixture' },
     }),
     pi_upgrade_gbp_min: fixtureIntent('pi_upgrade_gbp_min', {
-      amount: 14880, created: now - 3600, pi: { currency: 'gbp' },
+      amount: 14880, created: now - 3600, description: FIXTURE_GP_DESCRIPTION_UK, pi: { currency: 'gbp' },
       metadata: { bookingId: 'bk_gbp_min', bookingDate: '2026-12-20', paymentAmount: '148.80', patient: 'fixture' },
+    }),
+    pi_upgrade_pt_urgente: fixtureIntent('pi_upgrade_pt_urgente', {
+      amount: 3900, created: now - 3600,
+      description: 'Fixture Patient - Consulta Médica Urgente (Adultos) - Sun Dec 20 2026 10:00:00 GMT+0000',
+      metadata: { bookingId: 'bk_pt_urgente', bookingDate: '2026-12-20', paymentAmount: '39', patient: 'fixture' },
+    }),
+    pi_upgrade_pt_weight_loss: fixtureIntent('pi_upgrade_pt_weight_loss', {
+      amount: 5900, created: now - 3600,
+      description: 'Fixture Patient - Consulta Inicial de Perda de Peso - Sun Dec 20 2026 10:00:00 GMT+0000',
+      metadata: { bookingId: 'bk_pt_weight', bookingDate: '2026-12-20', paymentAmount: '59', patient: 'fixture', landing_path: '/produto/consulta-inicial-de-perda-de-peso/' },
+    }),
+    pi_upgrade_pt_specialty: fixtureIntent('pi_upgrade_pt_specialty', {
+      amount: 5500, created: now - 3600,
+      description: 'Fixture Patient - Endocrinologia - Sun Dec 20 2026 10:00:00 GMT+0000',
+      metadata: { bookingId: 'bk_pt_specialty', bookingDate: '2026-12-20', paymentAmount: '55', patient: 'fixture' },
+    }),
+    pi_upgrade_pt_psychology: fixtureIntent('pi_upgrade_pt_psychology', {
+      amount: 5500, created: now - 3600,
+      description: 'Fixture Patient - Psicologia Clínica Adultos - Sun Dec 20 2026 10:00:00 GMT+0000',
+      metadata: { bookingId: 'bk_pt_psych', bookingDate: '2026-12-20', paymentAmount: '55', patient: 'fixture' },
+    }),
+    pi_upgrade_pt_nutrition: fixtureIntent('pi_upgrade_pt_nutrition', {
+      amount: 5500, created: now - 3600,
+      description: 'Fixture Patient - Consulta de Nutrição - Sun Dec 20 2026 10:00:00 GMT+0000',
+      metadata: { bookingId: 'bk_pt_nutrition', bookingDate: '2026-12-20', paymentAmount: '55', patient: 'fixture' },
+    }),
+    pi_upgrade_pt_psychiatry: fixtureIntent('pi_upgrade_pt_psychiatry', {
+      amount: 5500, created: now - 3600,
+      description: 'Fixture Patient - Psiquiatria - Sun Dec 20 2026 10:00:00 GMT+0000',
+      metadata: { bookingId: 'bk_pt_psychiatry', bookingDate: '2026-12-20', paymentAmount: '55', patient: 'fixture' },
+    }),
+    pi_upgrade_pt_pediatrics: fixtureIntent('pi_upgrade_pt_pediatrics', {
+      amount: 5500, created: now - 3600,
+      description: 'Fixture Patient - Consulta de Pediatria - Sun Dec 20 2026 10:00:00 GMT+0000',
+      metadata: { bookingId: 'bk_pt_pediatrics', bookingDate: '2026-12-20', paymentAmount: '55', patient: 'fixture' },
+    }),
+    pi_upgrade_pt_missing_type: fixtureIntent('pi_upgrade_pt_missing_type', {
+      amount: 3900, created: now - 3600, description: '',
+      metadata: { bookingId: 'bk_pt_missing', bookingDate: '2026-12-20', paymentAmount: '39', patient: 'fixture' },
+    }),
+    pi_upgrade_ie_adhd: fixtureIntent('pi_upgrade_ie_adhd', {
+      amount: 39000, created: now - 3600,
+      description: 'Fixture Patient - ADHD Assessment/Treatment for Adults – Consultation 3 of 3 - Sun Dec 20 2026 10:00:00 GMT+0000',
+      metadata: { bookingId: 'bk_ie_adhd', bookingDate: '2026-12-20', paymentAmount: '390', patient: 'fixture' },
+    }),
+    pi_upgrade_ie_dermatology: fixtureIntent('pi_upgrade_ie_dermatology', {
+      amount: 5500, created: now - 3600,
+      description: 'Fixture Patient - Dermatology Video Consultation (GP) - Sun Dec 20 2026 10:00:00 GMT+0000',
+      metadata: { bookingId: 'bk_ie_derm', bookingDate: '2026-12-20', paymentAmount: '55', patient: 'fixture' },
+    }),
+    pi_upgrade_ie_psychiatry: fixtureIntent('pi_upgrade_ie_psychiatry', {
+      amount: 32000, created: now - 3600,
+      description: 'Fixture Patient - Psychiatry Video Consultation - Sun Dec 20 2026 10:00:00 GMT+0000',
+      metadata: { bookingId: 'bk_ie_psychiatry', bookingDate: '2026-12-20', paymentAmount: '320', patient: 'fixture' },
+    }),
+    pi_upgrade_gbp_children: fixtureIntent('pi_upgrade_gbp_children', {
+      amount: 5900, created: now - 3600, description: "Fixture Patient - Children's Online Consultation - Sun Dec 20 2026 10:00:00 GMT+0000", pi: { currency: 'gbp' },
+      metadata: { source: 'online_booking', bookingIds: 'bk_uk_children', domain: 'https://app.semble.io' },
+    }),
+    pi_upgrade_gbp_dermatology: fixtureIntent('pi_upgrade_gbp_dermatology', {
+      amount: 5900, created: now - 3600, description: 'Fixture Patient - Dermatology GP Appointment - Sun Dec 20 2026 10:00:00 GMT+0000', pi: { currency: 'gbp' },
+      metadata: { source: 'online_booking', bookingIds: 'bk_uk_derm', domain: 'https://app.semble.io' },
     }),
   };
   const charges = {
@@ -630,6 +797,19 @@ export function upgradeFixtureCatalog(now = Math.floor(Date.now() / 1000)) {
     ch_pi_upgrade_gbp_redeemed: fixtureCharge(intents.pi_upgrade_gbp_redeemed),
     ch_pi_upgrade_gbp_above: fixtureCharge(intents.pi_upgrade_gbp_above),
     ch_pi_upgrade_gbp_min: fixtureCharge(intents.pi_upgrade_gbp_min),
+    ch_pi_upgrade_pt_urgente: fixtureCharge(intents.pi_upgrade_pt_urgente),
+    ch_pi_upgrade_pt_weight_loss: fixtureCharge(intents.pi_upgrade_pt_weight_loss),
+    ch_pi_upgrade_pt_specialty: fixtureCharge(intents.pi_upgrade_pt_specialty),
+    ch_pi_upgrade_pt_psychology: fixtureCharge(intents.pi_upgrade_pt_psychology),
+    ch_pi_upgrade_pt_nutrition: fixtureCharge(intents.pi_upgrade_pt_nutrition),
+    ch_pi_upgrade_pt_psychiatry: fixtureCharge(intents.pi_upgrade_pt_psychiatry),
+    ch_pi_upgrade_pt_pediatrics: fixtureCharge(intents.pi_upgrade_pt_pediatrics),
+    ch_pi_upgrade_pt_missing_type: fixtureCharge(intents.pi_upgrade_pt_missing_type),
+    ch_pi_upgrade_ie_adhd: fixtureCharge(intents.pi_upgrade_ie_adhd),
+    ch_pi_upgrade_ie_dermatology: fixtureCharge(intents.pi_upgrade_ie_dermatology),
+    ch_pi_upgrade_ie_psychiatry: fixtureCharge(intents.pi_upgrade_ie_psychiatry),
+    ch_pi_upgrade_gbp_children: fixtureCharge(intents.pi_upgrade_gbp_children),
+    ch_pi_upgrade_gbp_dermatology: fixtureCharge(intents.pi_upgrade_gbp_dermatology),
   };
   return { intents, charges };
 }

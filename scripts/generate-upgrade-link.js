@@ -32,6 +32,8 @@ import {
   createUpgradeFixtureStripe,
   DEFAULT_UPGRADE_CHECKOUT_BASE,
   DEFAULT_UPGRADE_UTM_SOURCE,
+  isConsultationPayment,
+  isPlusGpConsultation,
   resolvePaymentIntentId,
   signUpgradeToken,
   upgradeCheckoutBaseForCountry,
@@ -149,19 +151,33 @@ if (!secret) {
 
 const fixtures = args.fixtures || upgradeFixturesEnabled(process.env, String(process.env.STRIPE_SECRET_KEY || '').startsWith('sk_test_'));
 let stripe = null;
-if (args.bookingId || args.batch) {
-  if (fixtures) stripe = createUpgradeFixtureStripe();
-  else {
-    if (!process.env.STRIPE_SECRET_KEY) {
-      console.error('Para resolver bookingId é preciso STRIPE_SECRET_KEY da conta Stripe deste país.');
-      process.exit(1);
-    }
+if (fixtures) stripe = createUpgradeFixtureStripe();
+else if (args.bookingId || args.batch || args.pi) {
+  if (!process.env.STRIPE_SECRET_KEY && (args.bookingId || args.batch)) {
+    console.error('Para resolver bookingId é preciso STRIPE_SECRET_KEY da conta Stripe deste país.');
+    process.exit(1);
+  }
+  if (process.env.STRIPE_SECRET_KEY) {
     stripe = new Stripe(process.env.STRIPE_SECRET_KEY, { appInfo: { name: 'dronline-plus-checkout-upgrade-links' } });
+  }
+}
+
+async function assertPlusGpConsultation(paymentIntentId) {
+  if (!stripe?.paymentIntents?.retrieve) return;
+  const paymentIntent = await stripe.paymentIntents.retrieve(paymentIntentId, { expand: ['latest_charge'] });
+  const charge = paymentIntent?.latest_charge && typeof paymentIntent.latest_charge === 'object'
+    ? paymentIntent.latest_charge
+    : null;
+  if (!isConsultationPayment(paymentIntent) || !isPlusGpConsultation(paymentIntent, charge)) {
+    const err = new Error('Este PaymentIntent não é uma consulta de medicina geral / GP incluída no Dr.Online Plus.');
+    err.code = 'not_eligible';
+    throw err;
   }
 }
 
 async function linkFor(row) {
   const pi = await resolvePaymentIntentId(stripe, { paymentIntentId: row.pi, bookingId: row.bookingId });
+  await assertPlusGpConsultation(pi);
   const token = signUpgradeToken(pi, secret);
   const url = buildUpgradeCheckoutUrl({
     token,

@@ -524,6 +524,11 @@ describe('Portugal crédito da consulta (fixtures, sem Stripe live)', () => {
     const used = await preview({ plan: 'annual', token: await tokenFor('pi_upgrade_redeemed') });
     assert.equal(used.res.status, 400);
     assert.match(used.data.error, /já foi utilizado/);
+
+    const weightLoss = await preview({ plan: 'annual', token: await tokenFor('pi_upgrade_pt_weight_loss') });
+    assert.equal(weightLoss.res.status, 400);
+    assert.equal(weightLoss.data.code, 'not_eligible');
+    assert.match(weightLoss.data.error, /medicina geral/);
   });
 
   it('limita ao preço do plano e trata o mínimo cobrável', async () => {
@@ -642,6 +647,11 @@ describe('Irlanda crédito da consulta (fixtures, sem Stripe live)', () => {
 
     const gbp = await preview({ plan: 'annual', token: await tokenFor('pi_upgrade_gbp_ok_3900') });
     assert.equal(gbp.res.status, 400);
+
+    const adhd = await preview({ plan: 'annual', token: await tokenFor('pi_upgrade_ie_adhd') });
+    assert.equal(adhd.res.status, 400);
+    assert.equal(adhd.data.code, 'not_eligible');
+    assert.match(adhd.data.error, /GP consultations included/);
   });
 
   it('limita ao preço do plano, trata o mínimo cobrável e recusa o mensal', async () => {
@@ -737,6 +747,13 @@ describe('Reino Unido crédito da consulta (fixtures, sem Stripe live)', () => {
     const subscription = await preview({ plan: 'annual', token: await tokenFor('pi_upgrade_subscription') });
     assert.equal(subscription.res.status, 400);
     assert.equal(subscription.data.code, 'not_consultation');
+
+    const children = await preview({ plan: 'annual', token: await tokenFor('pi_upgrade_gbp_children') });
+    assert.equal(children.res.status, 400);
+    assert.equal(children.data.code, 'not_eligible');
+    const dermatology = await preview({ plan: 'annual', token: await tokenFor('pi_upgrade_gbp_dermatology') });
+    assert.equal(dermatology.res.status, 400);
+    assert.equal(dermatology.data.code, 'not_eligible');
   });
 
   it('limita ao preço do plano, trata o mínimo cobrável e recusa o mensal', async () => {

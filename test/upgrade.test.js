@@ -10,8 +10,10 @@ import {
   computeUpgradeDiscount,
   createRedemptionStore,
   createUpgradeFixtureStripe,
+  appointmentTypeFromDescription,
   findPaymentIntentByBookingId,
   isConsultationPayment,
+  isPlusGpConsultation,
   publicUpgradeCredit,
   resolveUpgradeCredit,
   signUpgradeToken,
@@ -219,6 +221,44 @@ describe('elegibilidade e desconto', () => {
     assert.equal(renewal.ok, false);
     assert.equal(renewal.code, 'not_consultation');
   });
+
+  it('aceita consultas de medicina geral / GP em PT, IE e UK', async () => {
+    const ptUrgent = await resolve('pi_upgrade_pt_urgente');
+    assert.equal(ptUrgent.ok, true);
+    assert.equal(ptUrgent.discountAmount, 3900);
+    const ie = countryConfig('ie');
+    const ieGp = await resolve('pi_upgrade_ok_3900', { plan: ie.plans.annual, locale: 'en-IE', messages: ie.t });
+    assert.equal(ieGp.ok, true);
+    const uk = countryConfig('uk');
+    const ukFollowUp = await resolve('pi_upgrade_gbp_online_4900', { plan: uk.plans.annual, locale: 'en-GB', messages: uk.t });
+    assert.equal(ukFollowUp.ok, true);
+    assert.equal(ukFollowUp.discountAmount, 4900);
+  });
+
+  it('recusa especialidades fora do Plus e o checkout segue sem crédito', async () => {
+    const ie = countryConfig('ie');
+    const uk = countryConfig('uk');
+    const rejected = [
+      ['pi_upgrade_pt_weight_loss', annual, 'pt-PT', messages],
+      ['pi_upgrade_pt_specialty', annual, 'pt-PT', messages],
+      ['pi_upgrade_pt_psychology', annual, 'pt-PT', messages],
+      ['pi_upgrade_pt_nutrition', annual, 'pt-PT', messages],
+      ['pi_upgrade_pt_psychiatry', annual, 'pt-PT', messages],
+      ['pi_upgrade_pt_pediatrics', annual, 'pt-PT', messages],
+      ['pi_upgrade_pt_missing_type', annual, 'pt-PT', messages],
+      ['pi_upgrade_ie_adhd', ie.plans.annual, 'en-IE', ie.t],
+      ['pi_upgrade_ie_dermatology', ie.plans.annual, 'en-IE', ie.t],
+      ['pi_upgrade_ie_psychiatry', ie.plans.annual, 'en-IE', ie.t],
+      ['pi_upgrade_gbp_children', uk.plans.annual, 'en-GB', uk.t],
+      ['pi_upgrade_gbp_dermatology', uk.plans.annual, 'en-GB', uk.t],
+    ];
+    for (const [pi, plan, locale, t] of rejected) {
+      const result = await resolve(pi, { plan, locale, messages: t });
+      assert.equal(result.ok, false, pi);
+      assert.equal(result.code, 'not_eligible', pi);
+      assert.match(result.error, /medicina geral|GP consultations included/);
+    }
+  });
 });
 
 describe('reconhecimento de consulta', () => {
@@ -249,6 +289,42 @@ describe('reconhecimento de consulta', () => {
     }), false);
     assert.equal(isConsultationPayment({ metadata: { source: 'other' } }), false);
     assert.equal(isConsultationPayment({ metadata: {} }), false);
+  });
+});
+
+describe('consultas Plus elegíveis para o crédito', () => {
+  it('lê o tipo na description real Nome - Tipo - Data', () => {
+    assert.equal(
+      appointmentTypeFromDescription('Fixture Patient - Consulta Clínica Geral / Check Up (Adultos) - Sun Dec 20 2026 10:00:00 GMT+0000'),
+      'Consulta Clínica Geral / Check Up (Adultos)',
+    );
+    assert.equal(
+      appointmentTypeFromDescription('Fixture Patient - General GP Video Appointment  - Sun Dec 27 2026 16:00:00 GMT+0000'),
+      'General GP Video Appointment',
+    );
+  });
+
+  it('aceita GP / clínica geral / urgente e recusa especialidades mesmo com GP no nome', () => {
+    assert.equal(isPlusGpConsultation({ description: 'A - Consulta Clínica Geral / Check Up (Adultos) - d' }), true);
+    assert.equal(isPlusGpConsultation({ description: 'A - Consulta Médica Urgente (Adultos) - d' }), true);
+    assert.equal(isPlusGpConsultation({ description: 'A - Online Doctor Consultation (GP) - d' }), true);
+    assert.equal(isPlusGpConsultation({ description: 'A - General GP Video Appointment - d' }), true);
+    assert.equal(isPlusGpConsultation({ description: 'A - Follow up GP appointment - 15 mins - d' }), true);
+    assert.equal(isPlusGpConsultation({ description: 'A - Consulta Inicial de Perda de Peso - d' }), false);
+    assert.equal(isPlusGpConsultation({ description: 'A - ADHD Assessment/Treatment for Adults – Consultation 3 of 3 - d' }), false);
+    assert.equal(isPlusGpConsultation({ description: 'A - Psicologia Clínica Adultos - d' }), false);
+    assert.equal(isPlusGpConsultation({ description: 'A - Consulta de Nutrição - d' }), false);
+    assert.equal(isPlusGpConsultation({ description: 'A - Psiquiatria - d' }), false);
+    assert.equal(isPlusGpConsultation({ description: 'A - Psychiatry Video Consultation - d' }), false);
+    assert.equal(isPlusGpConsultation({ description: 'A - Dermatology GP Appointment - d' }), false);
+    assert.equal(isPlusGpConsultation({ description: 'A - Dermatology Video Consultation (GP) - d' }), false);
+    assert.equal(isPlusGpConsultation({ description: 'A - Pediatric Video Consultation (GP) - d' }), false);
+    assert.equal(isPlusGpConsultation({ description: "A - Children's Online Consultation - d" }), false);
+    assert.equal(isPlusGpConsultation({ description: 'A - Endocrinologia - d' }), false);
+    assert.equal(isPlusGpConsultation({ metadata: { bookingId: 'bk' } }), false);
+    assert.equal(isPlusGpConsultation(
+      { metadata: { bookingId: 'bk', landing_path: '/produto/consulta-inicial-de-perda-de-peso/' }, description: 'A - Consulta Clínica Geral / Check Up (Adultos) - d' },
+    ), false);
   });
 });
 
@@ -296,6 +372,26 @@ describe('subscrição com crédito da consulta', () => {
     assert.equal(stripe._fixture.invoiceItems[0].currency, 'eur');
     const reserved = await store.get('pi_upgrade_ok_3900');
     assert.equal(reserved.status, 'reserved');
+  });
+
+  it('não aplica o crédito de uma consulta de especialidade', async () => {
+    const { store, stripe } = fixtures();
+    await assert.rejects(() => createCheckoutSubscription({
+      stripe,
+      plan: annual,
+      priceId: 'price_annual_dummy',
+      email: 'ana@exemplo.pt',
+      paymentMethods: pt.paymentMethods,
+      country: 'pt',
+      locale: 'pt-PT',
+      messages,
+      upgradeToken: signUpgradeToken('pi_upgrade_pt_weight_loss', secret),
+      upgradeEnabled: true,
+      upgradeSecret: secret,
+      upgradeStore: store,
+      upgradeStripe: stripe,
+    }), /medicina geral/);
+    assert.equal(stripe._fixture.invoiceItems.length, 0);
   });
 
   it('não acumula crédito com código promocional', async () => {
@@ -368,6 +464,12 @@ describe('CLI de links', () => {
     const row = JSON.parse(stdout);
     assert.equal(row.pi, 'pi_upgrade_ok_3900');
     assert.match(row.url, /upgrade=v1\./);
+  });
+
+  it('recusa gerar link para uma consulta fora do Plus', async () => {
+    const { code, stderr } = await run(['--pi', 'pi_upgrade_pt_weight_loss', '--fixtures']);
+    assert.equal(code, 1);
+    assert.match(stderr, /medicina geral/);
   });
 
   it('gera um URL UK a partir do bookingIds do online booking', async () => {
