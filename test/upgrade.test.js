@@ -10,8 +10,11 @@ import {
   computeUpgradeDiscount,
   createRedemptionStore,
   createUpgradeFixtureStripe,
+  appointmentTypeFromDescription,
   findPaymentIntentByBookingId,
   isConsultationPayment,
+  isPlusIncludedConsultation,
+  PLUS_UPGRADE_INCLUDED_TYPES,
   publicUpgradeCredit,
   resolveUpgradeCredit,
   signUpgradeToken,
@@ -38,6 +41,7 @@ function resolve(pi, extra = {}) {
     secret: extra.verifySecret !== undefined ? extra.verifySecret : secret,
     plan: extra.plan || annual,
     locale: extra.locale || 'pt-PT',
+    country: extra.country || (String(extra.locale || 'pt-PT').toLowerCase().includes('ie') ? 'ie' : String(extra.locale || '').toLowerCase().includes('gb') ? 'uk' : 'pt'),
     messages: extra.messages || messages,
     store,
   });
@@ -156,7 +160,7 @@ describe('elegibilidade e desconto', () => {
 
   it('desconta a consulta no anual da Irlanda e recusa GBP', async () => {
     const ie = countryConfig('ie');
-    const ok = await resolve('pi_upgrade_ok_3900', { plan: ie.plans.annual, locale: 'en-IE', messages: ie.t });
+    const ok = await resolve('pi_upgrade_ie_ok_3900', { plan: ie.plans.annual, locale: 'en-IE', messages: ie.t, country: 'ie' });
     assert.equal(ok.ok, true);
     assert.equal(ok.amountDue, 11100);
     assert.equal(ok.discountAmount, 3900);
@@ -219,6 +223,61 @@ describe('elegibilidade e desconto', () => {
     assert.equal(renewal.ok, false);
     assert.equal(renewal.code, 'not_consultation');
   });
+
+  it('aceita consultas incluídas a 0 € em PT, IE e UK', async () => {
+    const ptUrgent = await resolve('pi_upgrade_pt_urgente');
+    assert.equal(ptUrgent.ok, true);
+    assert.equal(ptUrgent.discountAmount, 3900);
+    const ptBaixa = await resolve('pi_upgrade_pt_baixa');
+    assert.equal(ptBaixa.ok, true);
+    const ie = countryConfig('ie');
+    const ieGp = await resolve('pi_upgrade_ie_ok_3900', { plan: ie.plans.annual, locale: 'en-IE', messages: ie.t, country: 'ie' });
+    assert.equal(ieGp.ok, true);
+    const ieSick = await resolve('pi_upgrade_ie_sick_leave', { plan: ie.plans.annual, locale: 'en-IE', messages: ie.t, country: 'ie' });
+    assert.equal(ieSick.ok, true);
+    const uk = countryConfig('uk');
+    const ukFollowUp = await resolve('pi_upgrade_gbp_online_4900', { plan: uk.plans.annual, locale: 'en-GB', messages: uk.t, country: 'uk' });
+    assert.equal(ukFollowUp.ok, true);
+    assert.equal(ukFollowUp.discountAmount, 4900);
+    const ukSick = await resolve('pi_upgrade_gbp_sick_note', { plan: uk.plans.annual, locale: 'en-GB', messages: uk.t, country: 'uk' });
+    assert.equal(ukSick.ok, true);
+  });
+
+  it('recusa especialidades fora do Plus e o checkout segue sem crédito', async () => {
+    const ie = countryConfig('ie');
+    const uk = countryConfig('uk');
+    const rejected = [
+      ['pi_upgrade_pt_weight_loss', annual, 'pt-PT', messages],
+      ['pi_upgrade_pt_specialty', annual, 'pt-PT', messages],
+      ['pi_upgrade_pt_psychology', annual, 'pt-PT', messages],
+      ['pi_upgrade_pt_nutrition', annual, 'pt-PT', messages],
+      ['pi_upgrade_pt_psychiatry', annual, 'pt-PT', messages],
+      ['pi_upgrade_pt_pediatrics', annual, 'pt-PT', messages, 'pt'],
+      ['pi_upgrade_pt_menopause', annual, 'pt-PT', messages, 'pt'],
+      ['pi_upgrade_pt_missing_type', annual, 'pt-PT', messages, 'pt'],
+      ['pi_upgrade_ie_adhd', ie.plans.annual, 'en-IE', ie.t, 'ie'],
+      ['pi_upgrade_ie_dermatology', ie.plans.annual, 'en-IE', ie.t, 'ie'],
+      ['pi_upgrade_ie_psychiatry', ie.plans.annual, 'en-IE', ie.t, 'ie'],
+      ['pi_upgrade_ie_psychiatry_followup', ie.plans.annual, 'en-IE', ie.t, 'ie'],
+      ['pi_upgrade_gbp_children', uk.plans.annual, 'en-GB', uk.t, 'uk'],
+      ['pi_upgrade_gbp_children_triage', uk.plans.annual, 'en-GB', uk.t, 'uk'],
+      ['pi_upgrade_gbp_dermatology', uk.plans.annual, 'en-GB', uk.t, 'uk'],
+    ];
+    for (const [pi, plan, locale, t, country] of rejected) {
+      const result = await resolve(pi, { plan, locale, messages: t, country });
+      assert.equal(result.ok, false, pi);
+      assert.equal(result.code, 'not_eligible', pi);
+      assert.match(result.error, /medicina geral|GP consultations included/);
+    }
+    const endo = await resolve('pi_upgrade_pt_specialty');
+    assert.equal(endo.ok, false);
+    const weight = await resolve('pi_upgrade_pt_weight_loss');
+    assert.equal(weight.paidAmount, undefined);
+    assert.equal((await resolve('pi_upgrade_pt_specialty')).code, 'not_eligible');
+    assert.equal((await resolve('pi_upgrade_pt_pediatrics')).code, 'not_eligible');
+    assert.equal((await resolve('pi_upgrade_pt_menopause')).code, 'not_eligible');
+    assert.equal((await resolve('pi_upgrade_pt_weight_loss')).code, 'not_eligible');
+  });
 });
 
 describe('reconhecimento de consulta', () => {
@@ -249,6 +308,72 @@ describe('reconhecimento de consulta', () => {
     }), false);
     assert.equal(isConsultationPayment({ metadata: { source: 'other' } }), false);
     assert.equal(isConsultationPayment({ metadata: {} }), false);
+  });
+});
+
+describe('consultas Plus elegíveis para o crédito', () => {
+  it('lê o tipo na description real Nome - Tipo - Data', () => {
+    assert.equal(
+      appointmentTypeFromDescription('Fixture Patient - Consulta Clínica Geral / Check Up (Adultos) - Sun Dec 20 2026 10:00:00 GMT+0000'),
+      'Consulta Clínica Geral / Check Up (Adultos)',
+    );
+    assert.equal(
+      appointmentTypeFromDescription('Fixture Patient - General GP Video Appointment  - Sun Dec 27 2026 16:00:00 GMT+0000'),
+      'General GP Video Appointment',
+    );
+  });
+
+  it('aceita cada tipo oficial e as variantes Stripe de PT, IE e UK', () => {
+    for (const [country, market] of Object.entries(PLUS_UPGRADE_INCLUDED_TYPES)) {
+      for (const name of [...market.types, ...market.aliases]) {
+        assert.equal(
+          isPlusIncludedConsultation({ description: `A - ${name} - d` }, null, country),
+          true,
+          `${country}: ${name}`,
+        );
+        assert.equal(
+          isPlusIncludedConsultation({ description: `A - ${name.toUpperCase()} - d` }, null, country),
+          true,
+          `${country} upper: ${name}`,
+        );
+      }
+    }
+    assert.equal(isPlusIncludedConsultation({ description: 'A - Consulta Clínica Geral / Check Up (Adultos) - d' }, null, 'pt'), true);
+    assert.equal(isPlusIncludedConsultation({ description: 'A -   consulta clinica geral / check up (adultos)  - d' }, null, 'pt'), true);
+    assert.equal(isPlusIncludedConsultation({ description: 'A - Follow up GP appointment - 15 mins - d' }, null, 'uk'), true);
+    assert.equal(isPlusIncludedConsultation({ description: 'A - Sick note video appointment - d' }, null, 'uk'), true);
+    assert.equal(isPlusIncludedConsultation({ description: 'A - Acute Medicine Prescription Video Appointment- 10 mins - 2026-12-22T21:30:00.000Z' }, null, 'uk'), true);
+    assert.equal(isPlusIncludedConsultation({ description: 'A - Self Referral Video Appointment - 10 minutes - 2026-12-17T14:10:00.000Z' }, null, 'uk'), true);
+  });
+
+  it('recusa especialidades, pediatria, tipos de outro país e descriptions sem tipo', () => {
+    const rejected = [
+      ['pt', 'Consulta Inicial de Perda de Peso'],
+      ['pt', 'Endocrinologia'],
+      ['pt', 'Consulta de Pediatria'],
+      ['pt', 'Consulta da Menopausa'],
+      ['pt', 'Consulta da Dor'],
+      ['pt', 'Consulta da Pele'],
+      ['pt', 'Consulta de Hipertensão'],
+      ['pt', 'Consulta do Viajante'],
+      ['pt', 'Psiquiatria'],
+      ['pt', 'Psicologia Clínica Adultos'],
+      ['pt', 'Online Doctor Consultation (GP)'],
+      ['ie', 'Psychiatry Video Consultation - Follow Up'],
+      ['ie', 'ADHD Assessment/Treatment for Adults – Consultation 3 of 3'],
+      ['ie', 'Dermatology Video Consultation (GP)'],
+      ['ie', 'Pediatric Video Consultation (GP)'],
+      ['ie', 'Self Referral'],
+      ['uk', "Children's Online Consultation"],
+      ['uk', "Children's Online Triage Consultation"],
+      ['uk', 'Dermatology GP Appointment'],
+      ['uk', 'General GP Appointment (Patchs)'],
+    ];
+    for (const [country, name] of rejected) {
+      assert.equal(isPlusIncludedConsultation({ description: `A - ${name} - d` }, null, country), false, `${country}: ${name}`);
+    }
+    assert.equal(isPlusIncludedConsultation({ metadata: { bookingId: 'bk' } }, null, 'pt'), false);
+    assert.equal(isPlusIncludedConsultation({ description: 'A - Consulta Clínica Geral / Check Up (Adultos) - d' }, null, 'ie'), false);
   });
 });
 
@@ -296,6 +421,26 @@ describe('subscrição com crédito da consulta', () => {
     assert.equal(stripe._fixture.invoiceItems[0].currency, 'eur');
     const reserved = await store.get('pi_upgrade_ok_3900');
     assert.equal(reserved.status, 'reserved');
+  });
+
+  it('não aplica o crédito de uma consulta de especialidade', async () => {
+    const { store, stripe } = fixtures();
+    await assert.rejects(() => createCheckoutSubscription({
+      stripe,
+      plan: annual,
+      priceId: 'price_annual_dummy',
+      email: 'ana@exemplo.pt',
+      paymentMethods: pt.paymentMethods,
+      country: 'pt',
+      locale: 'pt-PT',
+      messages,
+      upgradeToken: signUpgradeToken('pi_upgrade_pt_weight_loss', secret),
+      upgradeEnabled: true,
+      upgradeSecret: secret,
+      upgradeStore: store,
+      upgradeStripe: stripe,
+    }), /medicina geral/);
+    assert.equal(stripe._fixture.invoiceItems.length, 0);
   });
 
   it('não acumula crédito com código promocional', async () => {
@@ -370,6 +515,12 @@ describe('CLI de links', () => {
     assert.match(row.url, /upgrade=v1\./);
   });
 
+  it('recusa gerar link para uma consulta fora do Plus', async () => {
+    const { code, stderr } = await run(['--pi', 'pi_upgrade_pt_weight_loss', '--fixtures']);
+    assert.equal(code, 1);
+    assert.match(stderr, /incluída a 0 €/);
+  });
+
   it('gera um URL UK a partir do bookingIds do online booking', async () => {
     const { code, stdout, stderr } = await run(
       ['--booking-id', 'bk_uk_online_4500', '--fixtures', '--json'],
@@ -382,7 +533,7 @@ describe('CLI de links', () => {
   });
 
   it('usa o checkout da Irlanda e do Reino Unido quando COUNTRY o indica', async () => {
-    const ie = await run(['--pi', 'pi_upgrade_ok_3900', '--fixtures'], { COUNTRY: 'ie', PUBLIC_BASE_URL: '' });
+    const ie = await run(['--pi', 'pi_upgrade_ie_ok_3900', '--fixtures'], { COUNTRY: 'ie', PUBLIC_BASE_URL: '' });
     assert.equal(ie.code, 0, ie.stderr);
     assert.match(ie.stdout.trim(), /^https:\/\/plus\.dronline\.ie\/checkout\?plan=annual&utm_source=phonecall&upgrade=v1\./);
     const uk = await run(['--pi', 'pi_upgrade_gbp_ok_3900', '--fixtures'], { COUNTRY: 'uk', PUBLIC_BASE_URL: '' });

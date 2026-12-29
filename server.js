@@ -258,6 +258,7 @@ app.post('/api/upgrade-credit', async (req, res) => {
       secret: UPGRADE_SECRET,
       plan,
       locale: COUNTRY.locale,
+      country: COUNTRY.code,
       messages: COUNTRY.t,
       store: upgradeStore,
     });

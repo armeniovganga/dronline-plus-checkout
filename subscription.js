@@ -204,6 +204,7 @@ export async function createCheckoutSubscription({
       secret: upgradeSecret,
       plan,
       locale,
+      country,
       messages,
       store: upgradeStore,
     });
@@ -221,6 +222,7 @@ export async function createCheckoutSubscription({
         secret: upgradeSecret,
         plan,
         locale,
+        country,
         messages,
         store: upgradeStore,
       });
