@@ -27,6 +27,11 @@ const pt = countryConfig('pt');
 const annual = pt.plans.annual;
 const messages = pt.t;
 const secret = 'test-upgrade-secret-do-not-use-in-prod';
+const FIXTURE_DATE = 'Sun Dec 20 2026 10:00:00 GMT+0000';
+
+function bookingDescription(type) {
+  return `Fixture Patient - ${type} - ${FIXTURE_DATE}`;
+}
 
 function fixtures(seed) {
   const store = createRedemptionStore({ memoryOnly: true, seed });
@@ -327,23 +332,25 @@ describe('consultas Plus elegíveis para o crédito', () => {
     for (const [country, market] of Object.entries(PLUS_UPGRADE_INCLUDED_TYPES)) {
       for (const name of [...market.types, ...market.aliases]) {
         assert.equal(
-          isPlusIncludedConsultation({ description: `A - ${name} - d` }, null, country),
+          isPlusIncludedConsultation({ description: bookingDescription(name) }, null, country),
           true,
           `${country}: ${name}`,
         );
         assert.equal(
-          isPlusIncludedConsultation({ description: `A - ${name.toUpperCase()} - d` }, null, country),
+          isPlusIncludedConsultation({ description: bookingDescription(name.toUpperCase()) }, null, country),
           true,
           `${country} upper: ${name}`,
         );
       }
     }
-    assert.equal(isPlusIncludedConsultation({ description: 'A - Consulta Clínica Geral / Check Up (Adultos) - d' }, null, 'pt'), true);
-    assert.equal(isPlusIncludedConsultation({ description: 'A -   consulta clinica geral / check up (adultos)  - d' }, null, 'pt'), true);
-    assert.equal(isPlusIncludedConsultation({ description: 'A - Follow up GP appointment - 15 mins - d' }, null, 'uk'), true);
-    assert.equal(isPlusIncludedConsultation({ description: 'A - Sick note video appointment - d' }, null, 'uk'), true);
+    assert.equal(isPlusIncludedConsultation({ description: bookingDescription('Consulta Clínica Geral / Check Up (Adultos)') }, null, 'pt'), true);
+    assert.equal(isPlusIncludedConsultation({ description: bookingDescription('  consulta clinica geral / check up (adultos)  ') }, null, 'pt'), true);
+    assert.equal(isPlusIncludedConsultation({ description: bookingDescription('Follow up GP appointment - 15 mins') }, null, 'uk'), true);
+    assert.equal(isPlusIncludedConsultation({ description: bookingDescription('Sick note video appointment') }, null, 'uk'), true);
     assert.equal(isPlusIncludedConsultation({ description: 'A - Acute Medicine Prescription Video Appointment- 10 mins - 2026-12-22T21:30:00.000Z' }, null, 'uk'), true);
     assert.equal(isPlusIncludedConsultation({ description: 'A - Self Referral Video Appointment - 10 minutes - 2026-12-17T14:10:00.000Z' }, null, 'uk'), true);
+    assert.equal(isPlusIncludedConsultation({ description: bookingDescription('General GP Video Appointment (loyalty discount)') }, null, 'uk'), true);
+    assert.equal(isPlusIncludedConsultation({ description: 'Given - Ruzsits - Online Doctor Consultation (GP) - Sun Dec 20 2026 10:00:00 GMT+0000' }, null, 'ie'), true);
   });
 
   it('recusa especialidades, pediatria, tipos de outro país e descriptions sem tipo', () => {
@@ -370,10 +377,13 @@ describe('consultas Plus elegíveis para o crédito', () => {
       ['uk', 'General GP Appointment (Patchs)'],
     ];
     for (const [country, name] of rejected) {
-      assert.equal(isPlusIncludedConsultation({ description: `A - ${name} - d` }, null, country), false, `${country}: ${name}`);
+      assert.equal(isPlusIncludedConsultation({ description: bookingDescription(name) }, null, country), false, `${country}: ${name}`);
     }
     assert.equal(isPlusIncludedConsultation({ metadata: { bookingId: 'bk' } }, null, 'pt'), false);
-    assert.equal(isPlusIncludedConsultation({ description: 'A - Consulta Clínica Geral / Check Up (Adultos) - d' }, null, 'ie'), false);
+    assert.equal(isPlusIncludedConsultation({ description: bookingDescription('Consulta Clínica Geral / Check Up (Adultos)') }, null, 'ie'), false);
+    assert.equal(isPlusIncludedConsultation({ description: bookingDescription('Medical Letter') }, null, 'uk'), false);
+    assert.equal(isPlusIncludedConsultation({ description: bookingDescription("General GP appointment (Way's Pharmacy)") }, null, 'uk'), false);
+    assert.equal(isPlusIncludedConsultation({ description: bookingDescription('General GP Appointment (Totum)') }, null, 'uk'), false);
   });
 });
 

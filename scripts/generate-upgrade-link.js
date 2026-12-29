@@ -173,7 +173,7 @@ async function assertPlusGpConsultation(paymentIntentId) {
     country: process.env.COUNTRY || 'pt',
     currency: paymentIntent?.currency,
   });
-  if (!isConsultationPayment(paymentIntent) || !isPlusIncludedConsultation(paymentIntent, charge, market)) {
+  if (!isConsultationPayment(paymentIntent, charge) || !isPlusIncludedConsultation(paymentIntent, charge, market)) {
     const err = new Error('Este PaymentIntent não é uma consulta incluída a 0 € no Dr.Online Plus deste país.');
     err.code = 'not_eligible';
     throw err;

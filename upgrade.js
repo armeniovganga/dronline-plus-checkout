@@ -7,6 +7,21 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { minChargeAmount } from './promo.js';
+import {
+  evaluatePlusUpgradeType,
+  isOldStorePayment,
+  isPlusIncludedConsultation,
+  redactedUpgradeLogFields,
+} from './upgrade-match.js';
+
+export {
+  appointmentTypeFromDescription,
+  consultationTypeLabel,
+  evaluatePlusUpgradeType,
+  isOldStorePayment,
+  isPlusIncludedConsultation,
+  PLUS_UPGRADE_INCLUDED_TYPES,
+} from './upgrade-match.js';
 
 export const UPGRADE_URL_PARAM = 'upgrade';
 export const TOKEN_VERSION = 'v1';
@@ -120,12 +135,14 @@ export function paymentIntentHasBookingId(paymentIntent, bookingId) {
   return Boolean(id) && bookingIdsFromPaymentIntent(paymentIntent).includes(id);
 }
 
-export function isConsultationPayment(paymentIntent) {
+export function isConsultationPayment(paymentIntent, charge) {
   if (!paymentIntent || typeof paymentIntent !== 'object') return false;
   if (paymentIntent.invoice) return false;
   const meta = paymentIntent.metadata || {};
   const source = metaValue(meta, 'source');
   if (NON_CONSULTATION_SOURCES.has(source)) return false;
+  // Loja antiga: "Order N from DrOnline…" sem bookingId; o produto vai em metadata product_*.
+  if (isOldStorePayment(paymentIntent, charge)) return true;
   // Consultas: bookingId (PT/IE/widget UK), bookingIds e source=online_booking (UK),
   // ou os campos clássicos bookingDate / paymentAmount / patient.
   return Boolean(
@@ -137,99 +154,7 @@ export function isConsultationPayment(paymentIntent) {
   );
 }
 
-// O Stripe das consultas PT/IE/UK não grava a especialidade no metadata.
-// O tipo vai na description: "Nome - Tipo de consulta - Data".
-const CONSULTATION_TYPE_META_KEYS = [
-  'appointmentType', 'appointment_type', 'consultationType', 'consultation_type',
-  'specialty', 'speciality', 'service', 'product', 'appointment', 'consultation',
-];
-
-// Consultas a 0 € no Dr.Online Plus. O crédito ?upgrade= só aceita estes tipos,
-// depois de normalizar acentos, maiúsculas e espaços. `types` são os nomes oficiais
-// das páginas de benefícios; `aliases` são variantes vistas nas descriptions do Stripe.
-// A comparação é exacta: "Dermatology Video Consultation (GP)" não entra por causa de "(GP)".
-export const PLUS_UPGRADE_INCLUDED_TYPES = {
-  pt: {
-    source: 'https://dronline.pt/dronlineplus/beneficios/',
-    types: [
-      'Consulta Baixa Médica (Certificado Incapacidade Temporária)',
-      'Consulta Médica Urgente (adultos)',
-      'Consulta Clínica Geral / Check Up (adultos)',
-      'Consulta da Pílula e Métodos Contraceptivos',
-      'Consulta das Alergias',
-      'Consulta de Infeção Urinária',
-      'Gripe, Covid-19 e Infeções Respiratórias',
-      'Consulta de Queda de Cabelo',
-      'Consulta de Sexologia',
-      'Requisição de Exames e Análises Clínicas',
-      'Atestado de Doença',
-      'Atestado Profissional',
-      'Atestado Médico de Carta de Condução',
-      'Atestado de Licença de Caça ou Porte de Arma',
-      'Atestado de Renovação de Carta de Navegar',
-      'Atestado de Mergulho',
-      'Consulta de Renovação de Tratamento Médico',
-    ],
-    aliases: [
-      'Baixa Médica Online (Certificado de Incapacidade Temporária)',
-      'Atestado Médico Carta de Condução',
-      'Renovação de Tratamento Médico',
-    ],
-  },
-  ie: {
-    source: 'https://dronline.ie/en/dronlineplus/benefits/',
-    types: [
-      'Online Doctor Consultation (GP)',
-      'Allergy Consultation',
-      'Influenza, COVID-19 and Respiratory Infections',
-      'Medical Erectile Dysfunction Video Consultation',
-      'Migraine Video Consultation',
-      'Pain Video Consultation',
-      'Sick Leave',
-      'Treatment refill',
-      'Diabetes Video Consultation',
-      'Hypertension Video Consultation',
-    ],
-    aliases: [],
-  },
-  uk: {
-    source: 'https://dronline.uk/dronlineplus/benefits/',
-    types: [
-      'Online GP Appointment',
-      'Sick Note Video Consultation',
-      'Disability Access Support Letter',
-      'Travel With Medication Letter',
-      'Self-Certification Sickness Certificate',
-      'Dr.Online Self Referral Service',
-      'Self Referral Video Consultation',
-      'Medicine Treatment Video Appointment',
-    ],
-    aliases: [
-      'General GP Video Appointment',
-      'Follow up GP appointment',
-      'Sick Note Video Appointment',
-      'Self Referral Video Appointment',
-      'Acute Medicine Treatment Video Appointment',
-      'Acute Medicine Prescription Video Appointment',
-      'Medical Letter',
-    ],
-  },
-};
-
-export function normalizeConsultationText(value) {
-  return String(value || '')
-    .normalize('NFD')
-    .replace(/\p{M}/gu, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim();
-}
-
-function includedTypeSet(country) {
-  const market = PLUS_UPGRADE_INCLUDED_TYPES[String(country || '').toLowerCase()];
-  if (!market) return null;
-  return new Set([...market.types, ...market.aliases].map((name) => normalizeConsultationText(name)));
-}
+export { normalizeConsultationText } from './upgrade-match.js';
 
 export function marketFromUpgradeContext({ country, locale, currency } = {}) {
   const code = String(country || '').toLowerCase();
@@ -242,45 +167,31 @@ export function marketFromUpgradeContext({ country, locale, currency } = {}) {
   return '';
 }
 
-export function appointmentTypeFromDescription(description) {
-  const raw = String(description || '').trim();
-  if (!raw) return '';
-  const parts = raw.split(/\s+-\s+/).map((part) => part.trim()).filter(Boolean);
-  let type = raw;
-  if (parts.length >= 3) type = parts[1];
-  else if (parts.length === 2) type = parts[0].length <= 80 ? parts[1] : parts[0];
-  return type.replace(/\s*[-–]?\s*\d+\s*(mins?|minutes?)\s*$/i, '').trim();
-}
-
-function consultationTypeCandidates(paymentIntent, charge) {
-  const meta = paymentIntent?.metadata || {};
-  const values = [];
-  for (const key of CONSULTATION_TYPE_META_KEYS) {
-    const value = metaValue(meta, key);
-    if (value) values.push(value);
-  }
-  const fromPayment = appointmentTypeFromDescription(paymentIntent?.description);
-  if (fromPayment) values.push(fromPayment);
-  const fromCharge = appointmentTypeFromDescription(charge?.description);
-  if (fromCharge) values.push(fromCharge);
-  return values;
-}
-
-export function consultationTypeLabel(paymentIntent, charge) {
-  return consultationTypeCandidates(paymentIntent, charge)[0] || '';
-}
-
-export function isPlusIncludedConsultation(paymentIntent, charge, country) {
-  const allowed = includedTypeSet(country);
-  if (!allowed) return false;
-  const type = consultationTypeLabel(paymentIntent, charge);
-  if (!type) return false;
-  return allowed.has(normalizeConsultationText(type));
-}
-
 // Mantém o nome antigo; a elegibilidade passou a ser a lista 0 € de cada país.
 export function isPlusGpConsultation(paymentIntent, charge, country) {
   return isPlusIncludedConsultation(paymentIntent, charge, country);
+}
+
+export function logUpgradeCreditRefusal({
+  market,
+  paymentIntent,
+  charge,
+  evaluation,
+  reason,
+} = {}) {
+  const fields = redactedUpgradeLogFields(paymentIntent, charge, evaluation);
+  const line = {
+    event: 'upgrade_credit_refused',
+    market: market || '',
+    paymentIntentId: paymentIntent?.id || '',
+    source: fields.source,
+    product: fields.product,
+    description: fields.description,
+    parsedLabel: fields.parsedLabel,
+    reason: reason || evaluation?.reason || '',
+  };
+  console.info(JSON.stringify(line));
+  return line;
 }
 
 export const DEFAULT_UPGRADE_CHECKOUT_BASE = 'https://plus.dronline.pt';
@@ -548,32 +459,44 @@ export async function resolveUpgradeCredit(stripe, {
     return fail(invalid, 'invalid');
   }
 
+  const market = marketFromUpgradeContext({ country, locale, currency: plan.currency });
+  const refuse = (error, code, evaluation) => {
+    logUpgradeCreditRefusal({
+      market,
+      paymentIntent,
+      charge,
+      evaluation,
+      reason: code,
+    });
+    return fail(error, code);
+  };
+
   if (!paymentIntent || paymentIntent.status !== 'succeeded') {
-    return fail(t.upgrade_unpaid || invalid, 'unpaid');
+    return refuse(t.upgrade_unpaid || invalid, 'unpaid');
   }
   if (String(paymentIntent.currency || '').toLowerCase() !== String(plan.currency || '').toLowerCase()) {
-    return fail(invalid, 'currency');
+    return refuse(invalid, 'currency');
   }
-  if (!isConsultationPayment(paymentIntent)) {
-    return fail(t.upgrade_not_consultation || invalid, 'not_consultation');
+  if (!isConsultationPayment(paymentIntent, charge)) {
+    return refuse(t.upgrade_not_consultation || invalid, 'not_consultation');
   }
-  const market = marketFromUpgradeContext({ country, locale, currency: plan.currency });
-  if (!isPlusIncludedConsultation(paymentIntent, charge, market)) {
-    return fail(t.upgrade_not_eligible || invalid, 'not_eligible');
+  const evaluation = evaluatePlusUpgradeType(paymentIntent, charge, market);
+  if (!evaluation.ok) {
+    return refuse(t.upgrade_not_eligible || invalid, 'not_eligible', evaluation);
   }
 
   const refunds = refundState(paymentIntent, charge);
   const paidAmount = netAmountPaid(paymentIntent, charge);
   if (refunds === 'full' || paidAmount <= 0) {
-    return fail(t.upgrade_refunded || invalid, 'refunded');
+    return refuse(t.upgrade_refunded || invalid, 'refunded', evaluation);
   }
 
   const local = store ? await store.get(verified.paymentIntentId) : null;
   if (metadataRedeemed(paymentIntent) || local?.status === 'redeemed') {
-    return fail(t.upgrade_used || invalid, 'redeemed');
+    return refuse(t.upgrade_used || invalid, 'redeemed', evaluation);
   }
   if (!allowReserved && local?.status === 'reserved') {
-    return fail(t.upgrade_used || invalid, 'reserved');
+    return refuse(t.upgrade_used || invalid, 'reserved', evaluation);
   }
 
   const amounts = computeUpgradeDiscount(plan.amount, paidAmount, plan.currency);

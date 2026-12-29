@@ -1,0 +1,338 @@
+market,source_format,type_string,code_parsed_label,payments,fully_refunded_payments,total_amount,net_amount,currency,recognised_as_consultation_by_code,accepted_by_current_code,accepted_count,classification,official_type_or_note,issue
+IE,old_store_order,Online Doctor Consultation (GP),Order N from DrOnline (produto no metadata),12872,106,579099.5,574284.75,EUR,0,no,0,eligible,Online Doctor Consultation (GP),FALSE_NEGATIVE (old store: rejected as not_consultation)
+IE,old_store_order,Online Doctor,Order N from DrOnline (produto no metadata),2759,21,124038.0,123093.0,EUR,0,no,0,eligible,Online Doctor Consultation (GP),FALSE_NEGATIVE (old store: rejected as not_consultation)
+IE,old_store_order,Sick Leave,Order N from DrOnline (produto no metadata),2080,8,93483.0,93129.75,EUR,0,no,0,eligible,Sick Leave,FALSE_NEGATIVE (old store: rejected as not_consultation)
+IE,old_store_order,Treatment refill,Order N from DrOnline (produto no metadata),670,5,19409.7,19264.7,EUR,0,no,0,eligible,Treatment refill,FALSE_NEGATIVE (old store: rejected as not_consultation)
+IE,old_store_order,"Influenza, COVID-19 and Respiratory Infections",Order N from DrOnline (produto no metadata),199,1,8934.75,8889.75,EUR,0,no,0,eligible,"Influenza, COVID-19 and Respiratory Infections",FALSE_NEGATIVE (old store: rejected as not_consultation)
+IE,old_store_order,GP Video / Phone Consultation - Select Your Doctor,Order N from DrOnline (produto no metadata),177,2,7935.5,7845.5,EUR,0,no,0,eligible,Online Doctor Consultation (GP),FALSE_NEGATIVE (old store: rejected as not_consultation)
+IE,old_store_order,Pain Video Consultation,Order N from DrOnline (produto no metadata),26,0,1014.0,1014.0,EUR,0,no,0,eligible,Pain Video Consultation,FALSE_NEGATIVE (old store: rejected as not_consultation)
+IE,old_store_order,Allergy Consultation,Order N from DrOnline (produto no metadata),12,1,540.0,495.0,EUR,0,no,0,eligible,Allergy Consultation,FALSE_NEGATIVE (old store: rejected as not_consultation)
+IE,booking_description,Medical Erectile Dysfunction Videoconsultation,Medical Erectile Dysfunction Videoconsultation,4,0,192.0,192.0,EUR,4,no,0,eligible,Medical Erectile Dysfunction Video Consultation,FALSE_NEGATIVE
+IE,old_store_order,Medical Erectile Dysfunction Videoconsultation,Order N from DrOnline (produto no metadata),3,0,117.0,117.0,EUR,0,no,0,eligible,Medical Erectile Dysfunction Video Consultation,FALSE_NEGATIVE (old store: rejected as not_consultation)
+IE,old_store_order,Migraine Video Consultation,Order N from DrOnline (produto no metadata),3,0,105.0,105.0,EUR,0,no,0,eligible,Migraine Video Consultation,FALSE_NEGATIVE (old store: rejected as not_consultation)
+IE,booking_description,General GP Video Appointment,General GP Video Appointment,2,0,90.0,90.0,EUR,2,no,0,eligible,Online Doctor Consultation (GP),FALSE_NEGATIVE
+IE,old_store_order,Diabetes Video Consultation,Order N from DrOnline (produto no metadata),1,0,55.0,55.0,EUR,0,no,0,eligible,Diabetes Video Consultation,FALSE_NEGATIVE (old store: rejected as not_consultation)
+IE,booking_description,Ruzsits - Online Doctor Consultation (GP),Ruzsits,1,0,45.0,45.0,EUR,1,no,0,eligible,Online Doctor Consultation (GP),FALSE_NEGATIVE
+IE,old_store_order,Sick Note,Order N from DrOnline (produto no metadata),279,0,12552.75,12552.75,EUR,0,no,0,unclear,Sick Leave? nome antigo da loja para o certificado de baixa,unclear
+IE,old_store_order,Same day Video Consultation,Order N from DrOnline (produto no metadata),2,0,110.0,110.0,EUR,0,no,0,unclear,"Online Doctor Consultation (GP)? nome antigo, não diz GP",unclear
+IE,old_store_order,NEW Sick Leave,Order N from DrOnline (produto no metadata),2,0,90.0,90.0,EUR,0,no,0,unclear,Sick Leave? variante antiga,unclear
+IE,booking_description,Online Doctor Consultation (GP),Online Doctor Consultation (GP),16771,266,785122.45,772713.2,EUR,16770,yes,16771,eligible,Online Doctor Consultation (GP),ok
+IE,booking_description,Sick Leave,Sick Leave,2544,37,117661.75,115940.75,EUR,2544,yes,2544,eligible,Sick Leave,ok
+IE,old_store_order,Sick certificate addon,Order N from DrOnline (produto no metadata),1725,2,17250.0,17230.0,EUR,0,no,0,not_consultation,acerto/extra de pagamento (não é consulta),ok
+IE,other_description,Period delay treatment,Period delay treatment,1500,2,37500.0,37450.0,EUR,0,no,0,not_consultation,formulário de tratamento/prescrição (não é consulta),ok
+IE,other_description,Thrush treatment,Thrush treatment,1055,8,26375.0,26175.0,EUR,0,no,0,not_consultation,formulário de tratamento/prescrição (não é consulta),ok
+IE,other_description,Contraception pill treatment,Contraception pill treatment,975,0,24375.0,24375.0,EUR,0,no,0,not_consultation,formulário de tratamento/prescrição (não é consulta),ok
+IE,booking_description,Treatment refill,Treatment refill,878,23,25446.05,24779.05,EUR,878,yes,878,eligible,Treatment refill,ok
+IE,other_description,Bacterial Vaginosis treatment,Bacterial Vaginosis treatment,599,1,14975.0,14950.0,EUR,0,no,0,not_consultation,formulário de tratamento/prescrição (não é consulta),ok
+IE,booking_description,Pediatric Video Consultation (GP),Pediatric Video Consultation (GP),594,11,32620.5,32015.5,EUR,594,no,0,not_eligible,,ok
+IE,other_description,Acne treatment,Acne treatment,429,6,10725.0,10575.0,EUR,0,no,0,not_consultation,formulário de tratamento/prescrição (não é consulta),ok
+IE,other_description,Cold sore treatment,Cold sore treatment,420,3,10500.0,10425.0,EUR,0,no,0,not_consultation,formulário de tratamento/prescrição (não é consulta),ok
+IE,booking_description,Dermatology Video Consultation (GP),Dermatology Video Consultation (GP),299,3,16403.5,16238.5,EUR,299,no,0,not_eligible,,ok
+IE,other_description,Asthma treatment,Asthma treatment,287,2,7175.0,7125.0,EUR,0,no,0,not_consultation,formulário de tratamento/prescrição (não é consulta),ok
+IE,booking_description,ADHD Treatment Follow Up,ADHD Treatment Follow Up,270,4,59389.0,58509.0,EUR,270,no,0,not_eligible,,ok
+IE,other_description,ED treatment,ED treatment,267,2,6675.0,6625.0,EUR,0,no,0,not_consultation,formulário de tratamento/prescrição (não é consulta),ok
+IE,old_store_order,Pediatric Video Consultation (GP),Order N from DrOnline (produto no metadata),261,5,14259.5,13984.5,EUR,0,no,0,not_eligible,,ok
+IE,old_store_order,ADHD Treatment Follow Up,Order N from DrOnline (produto no metadata),259,1,56282.0,56062.0,EUR,0,no,0,not_eligible,,ok
+IE,old_store_order,Dermatology Video Consultation (GP),Order N from DrOnline (produto no metadata),255,4,13662.5,13442.5,EUR,0,no,0,not_eligible,,ok
+IE,other_description,Hair loss treatment,Hair loss treatment,221,1,5525.0,5500.0,EUR,0,no,0,not_consultation,formulário de tratamento/prescrição (não é consulta),ok
+IE,other_description,(sem descrição) form: Complete Your Payment,,191,3,3662.0,3621.0,EUR,0,no,0,not_consultation,não é pagamento de consulta,ok
+IE,booking_description,Self Referral,Self Referral,184,0,11895.5,11855.5,EUR,184,no,0,not_eligible,,ok
+IE,other_description,Genital herpes treatment,Genital herpes treatment,175,2,4375.0,4325.0,EUR,0,no,0,not_consultation,formulário de tratamento/prescrição (não é consulta),ok
+IE,other_description,Psoriasis treatment,Psoriasis treatment,168,2,4200.0,4150.0,EUR,0,no,0,not_consultation,formulário de tratamento/prescrição (não é consulta),ok
+IE,booking_description,"Influenza, COVID-19 and Respiratory Infections","Influenza, COVID-19 and Respiratory Infections",159,2,7416.3,7326.3,EUR,159,yes,159,eligible,"Influenza, COVID-19 and Respiratory Infections",ok
+IE,old_store_order,Weight Loss Consultation,Order N from DrOnline (produto no metadata),157,0,8301.75,8301.75,EUR,0,no,0,not_eligible,,ok
+IE,booking_description,Weight Loss Consultation,Weight Loss Consultation,150,1,8241.75,8186.75,EUR,150,no,0,not_eligible,,ok
+IE,other_description,Eczema treatment,Eczema treatment,144,0,3600.0,3600.0,EUR,0,no,0,not_consultation,formulário de tratamento/prescrição (não é consulta),ok
+IE,other_description,Medication Prescription Request,Medication Prescription Request,140,7,10500.0,9975.0,EUR,0,no,0,not_consultation,não é pagamento de consulta,ok
+IE,old_store_order,Self Referral,Order N from DrOnline (produto no metadata),133,2,8465.0,8335.0,EUR,0,no,0,not_eligible,,ok
+IE,booking_description,Weight Loss Follow Up Consultation,Weight Loss Follow Up Consultation,129,2,6267.2,6169.2,EUR,129,no,0,not_eligible,,ok
+IE,old_store_order,Payment settlement,Order N from DrOnline (produto no metadata),122,0,1897.75,1897.75,EUR,0,no,0,not_consultation,acerto/extra de pagamento (não é consulta),ok
+IE,booking_description,Psychiatry Video Consultation,Psychiatry Video Consultation,80,6,25488.0,23498.0,EUR,80,no,0,not_eligible,,ok
+IE,booking_description,Psychiatry Video Consultation - Follow Up,Psychiatry Video Consultation,79,0,19535.0,19535.0,EUR,79,no,0,not_eligible,,ok
+IE,other_description,Rosacea treatment,Rosacea treatment,78,1,1950.0,1925.0,EUR,0,no,0,not_consultation,formulário de tratamento/prescrição (não é consulta),ok
+IE,old_store_order,Weight Loss Follow Up Consultation,Order N from DrOnline (produto no metadata),66,2,2914.0,2824.0,EUR,0,no,0,not_eligible,,ok
+IE,other_description,Subscription creation,Subscription creation,63,1,7115.7,6965.7,EUR,0,no,0,not_consultation,não é pagamento de consulta,ok
+IE,other_description,Vaginal dryness treatment,Vaginal dryness treatment,61,0,1525.0,1525.0,EUR,0,no,0,not_consultation,formulário de tratamento/prescrição (não é consulta),ok
+IE,old_store_order,ADHD Assessment/Treatment for Adults - Consultation 1 of 3,Order N from DrOnline (produto no metadata),61,1,10291.0,10121.0,EUR,0,no,0,not_eligible,,ok
+IE,other_description,Hay fever treatment,Hay fever treatment,55,0,1375.0,1375.0,EUR,0,no,0,not_consultation,formulário de tratamento/prescrição (não é consulta),ok
+IE,old_store_order,ADHD Assessment/Treatment for Adults - Consultation 3 of 3,Order N from DrOnline (produto no metadata),52,0,18586.0,18586.0,EUR,0,no,0,not_eligible,,ok
+IE,old_store_order,Psychiatry Video Consultation - Follow up,Order N from DrOnline (produto no metadata),52,0,12840.0,12840.0,EUR,0,no,0,not_eligible,,ok
+IE,old_store_order,ADHD Assessment/Treatment for Adults - Consultation 2 of 3,Order N from DrOnline (produto no metadata),50,0,17631.0,17631.0,EUR,0,no,0,not_eligible,,ok
+IE,other_description,Premature Ejaculation treatment,Premature Ejaculation treatment,47,0,1175.0,1175.0,EUR,0,no,0,not_consultation,formulário de tratamento/prescrição (não é consulta),ok
+IE,other_description,Migraine treatment,Migraine treatment,41,0,1025.0,1025.0,EUR,0,no,0,not_consultation,formulário de tratamento/prescrição (não é consulta),ok
+IE,booking_description,ADHD Assessment/Treatment for Adults – Consultation 1 of 3,ADHD Assessment/Treatment for Adults – Consultation 1 of 3,41,0,6961.5,6961.5,EUR,41,no,0,not_eligible,,ok
+IE,old_store_order,Psychiatry Video Consultation,Order N from DrOnline (produto no metadata),38,2,12083.0,11443.0,EUR,0,no,0,not_eligible,,ok
+IE,booking_description,ADHD Assessment/Treatment for Adults – Consultation 3 of 3,ADHD Assessment/Treatment for Adults – Consultation 3 of 3,34,0,13215.0,13215.0,EUR,34,no,0,not_eligible,,ok
+IE,old_store_order,Payment Settlement,Order N from DrOnline (produto no metadata),32,0,668.0,668.0,EUR,0,no,0,not_consultation,acerto/extra de pagamento (não é consulta),ok
+IE,old_store_order,Sexually Transmitted Diseases Videoconsultation,Order N from DrOnline (produto no metadata),30,1,1350.0,1305.0,EUR,0,no,0,not_eligible,,ok
+IE,booking_description,Allergy Consultation,Allergy Consultation,30,1,1394.0,1345.0,EUR,30,yes,30,eligible,Allergy Consultation,ok
+IE,booking_description,ADHD Assessment/Treatment for Adults – Consultation 2 of 3,ADHD Assessment/Treatment for Adults – Consultation 2 of 3,30,1,11602.5,11212.5,EUR,30,no,0,not_eligible,,ok
+IE,booking_description,Travel Medicine Video Consultation,Travel Medicine Video Consultation,29,2,1595.0,1485.0,EUR,29,no,0,not_eligible,,ok
+IE,booking_description,Psychiatry Video Consultation – Full Session with Psychiatric Report,Psychiatry Video Consultation – Full Session with Psychiatric Report,22,1,8560.5,8170.5,EUR,22,no,0,not_eligible,,ok
+IE,other_description,Antimalarials treatment,Antimalarials treatment,21,0,525.0,525.0,EUR,0,no,0,not_consultation,formulário de tratamento/prescrição (não é consulta),ok
+IE,old_store_order,Travel Medicine Video Consultation,Order N from DrOnline (produto no metadata),21,0,1104.5,1104.5,EUR,0,no,0,not_eligible,,ok
+IE,old_store_order,Psychiatry Video Consultation - Full Session with Psychiatric Report,Order N from DrOnline (produto no metadata),20,3,7741.5,6571.5,EUR,0,no,0,not_eligible,,ok
+IE,old_store_order,Male Hormone,Order N from DrOnline (produto no metadata),19,1,1690.81,1601.82,EUR,0,no,0,not_eligible,,ok
+IE,booking_description,Pain Video Consultation,Pain Video Consultation,16,2,740.0,646.0,EUR,16,yes,16,eligible,Pain Video Consultation,ok
+IE,old_store_order,Psychiatry report addon,Order N from DrOnline (produto no metadata),11,0,770.0,770.0,EUR,0,no,0,not_consultation,acerto/extra de pagamento (não é consulta),ok
+IE,booking_description,Migraine Video Consultation,Migraine Video Consultation,7,1,319.0,274.0,EUR,7,yes,7,eligible,Migraine Video Consultation,ok
+IE,booking_description,Autism Spectrum Disorder (ASD) Assessment for Children and Adults – Consultation 1 of 3,Autism Spectrum Disorder (ASD) Assessment for Children and Adults – Consultation 1 of 3,5,2,1250.0,750.0,EUR,5,no,0,not_eligible,,ok
+IE,old_store_order,Sick Cert,Order N from DrOnline (produto no metadata),5,0,50.0,50.0,EUR,0,no,0,not_consultation,acerto/extra de pagamento (não é consulta),ok
+IE,old_store_order,Autism Spectrum Disorder (ASD) Assessment for Children and Adult - Consultation 1 of 3,Order N from DrOnline (produto no metadata),5,0,1250.0,1250.0,EUR,0,no,0,not_eligible,,ok
+IE,booking_description,ADHD Assessment for Children/Adults 1/3,ADHD Assessment for Children/Adults 1/3,4,0,1280.0,1280.0,EUR,4,no,0,not_eligible,,ok
+IE,booking_description,Child and Adolescent Psychology,Child and Adolescent Psychology,4,0,391.05,391.05,EUR,4,no,0,not_eligible,,ok
+IE,other_description,Facial hair treatment,Facial hair treatment,4,0,100.0,100.0,EUR,0,no,0,not_consultation,formulário de tratamento/prescrição (não é consulta),ok
+IE,old_store_order,ADHD Assessment for Children 1/3,Order N from DrOnline (produto no metadata),3,0,902.0,902.0,EUR,0,no,0,not_eligible,,ok
+IE,booking_description,ADHD Assessment for Children/Adults 2/3,ADHD Assessment for Children/Adults 2/3,3,0,590.0,590.0,EUR,3,no,0,not_eligible,,ok
+IE,old_store_order,Female Hormone,Order N from DrOnline (produto no metadata),3,0,266.97,266.97,EUR,0,no,0,not_eligible,,ok
+IE,old_store_order,General Health,Order N from DrOnline (produto no metadata),3,0,416.97,416.97,EUR,0,no,0,not_eligible,,ok
+IE,old_store_order,Thyroid,Order N from DrOnline (produto no metadata),3,0,254.97,254.97,EUR,0,no,0,not_eligible,,ok
+IE,old_store_order,Psychological First Aid Videoconsultation,Order N from DrOnline (produto no metadata),3,0,85.55,85.55,EUR,0,no,0,not_eligible,,ok
+IE,old_store_order,Confidante,Order N from DrOnline (produto no metadata),3,3,356.97,0.0,EUR,0,no,0,not_eligible,,ok
+IE,old_store_order,Anxiety and depression,Order N from DrOnline (produto no metadata),3,0,297.0,297.0,EUR,0,no,0,not_eligible,,ok
+IE,old_store_order,Online Psychiatrist,Order N from DrOnline (produto no metadata),3,1,928.0,608.0,EUR,0,no,0,not_eligible,,ok
+IE,booking_description,Psychology Adults,Psychology Adults,3,0,297.0,297.0,EUR,3,no,0,not_eligible,,ok
+IE,old_store_order,Psychology Adults,Order N from DrOnline (produto no metadata),2,0,169.0,169.0,EUR,0,no,0,not_eligible,,ok
+IE,old_store_order,Psychological Assessment with Behavior Screening | Evaluation & Research - Consultation 1 of 2,Order N from DrOnline (produto no metadata),2,0,480.0,480.0,EUR,0,no,0,not_eligible,,ok
+IE,old_store_order,ADHD Assessment for Children/Adults 1/3,Order N from DrOnline (produto no metadata),2,0,640.0,640.0,EUR,0,no,0,not_eligible,,ok
+IE,old_store_order,PSA,Order N from DrOnline (produto no metadata),2,0,177.98,177.98,EUR,0,no,0,not_eligible,,ok
+IE,old_store_order,Psychological Assessment with Behavior Screening | Diagnosis & Conclusion - Consultation 2 of 2,Order N from DrOnline (produto no metadata),2,0,420.0,420.0,EUR,0,no,0,not_eligible,,ok
+IE,booking_description,Anxiety and depression,Anxiety and depression,2,0,198.0,198.0,EUR,2,no,0,not_eligible,,ok
+IE,old_store_order,ADHD Assessment for Children/Adults 3/3,Order N from DrOnline (produto no metadata),1,0,200.0,200.0,EUR,0,no,0,not_eligible,,ok
+IE,old_store_order,Vitamin D || Thyroid,Order N from DrOnline (produto no metadata),1,0,146.19,146.19,EUR,0,no,0,not_eligible,,ok
+IE,other_description,Subscription update,Subscription update,1,0,15.0,15.0,EUR,0,no,0,not_consultation,não é pagamento de consulta,ok
+IE,booking_description,Couples Counselling,Couples Counselling,1,0,99.0,99.0,EUR,1,no,0,not_eligible,,ok
+IE,booking_description,Autism Spectrum Disorder (ASD) Assessment for Children and Adults – Consultation 2 of 3,Autism Spectrum Disorder (ASD) Assessment for Children and Adults – Consultation 2 of 3,1,0,200.0,200.0,EUR,1,no,0,not_eligible,,ok
+IE,old_store_order,ADHD Assessment for Children/Adults 2/3,Order N from DrOnline (produto no metadata),1,0,290.0,290.0,EUR,0,no,0,not_eligible,,ok
+IE,booking_description,Autism Spectrum Disorder (ASD) Assessment for Children and Adults – Consultation 3 of 3,Autism Spectrum Disorder (ASD) Assessment for Children and Adults – Consultation 3 of 3,1,0,200.0,200.0,EUR,1,no,0,not_eligible,,ok
+IE,old_store_order,Male Hormone || General Health,Order N from DrOnline (produto no metadata),1,0,217.99,217.99,EUR,0,no,0,not_eligible,,ok
+IE,old_store_order,Heart health test || Male Hormone || PSA || General Health,Order N from DrOnline (produto no metadata),1,0,358.19,358.19,EUR,0,no,0,not_eligible,,ok
+PT,old_store_order,Atestado Médico Carta de Condução,Order N from DrOnline (produto no metadata),4426,36,160799.75,159508.5,EUR,0,no,0,eligible,Atestado Médico de Carta de Condução,FALSE_NEGATIVE (old store: rejected as not_consultation)
+PT,old_store_order,Consulta Médica Urgente (Adultos),Order N from DrOnline (produto no metadata),1784,23,65318.05,64490.45,EUR,0,no,0,eligible,Consulta Médica Urgente (adultos),FALSE_NEGATIVE (old store: rejected as not_consultation)
+PT,old_store_order,Renovação de Tratamento Médico,Order N from DrOnline (produto no metadata),950,7,17898.8,17774.0,EUR,0,no,0,eligible,Consulta de Renovação de Tratamento Médico,FALSE_NEGATIVE (old store: rejected as not_consultation)
+PT,old_store_order,Baixa Médica Online (Certificado de Incapacidade Temporária),Order N from DrOnline (produto no metadata),499,15,18510.25,17982.25,EUR,0,no,0,eligible,Consulta Baixa Médica (Certificado Incapacidade Temporária),FALSE_NEGATIVE (old store: rejected as not_consultation)
+PT,old_store_order,Atestado de Doença,Order N from DrOnline (produto no metadata),433,5,14921.25,14776.25,EUR,0,no,0,eligible,Atestado de Doença,FALSE_NEGATIVE (old store: rejected as not_consultation)
+PT,old_store_order,Atestado Médico Carta Condução,Order N from DrOnline (produto no metadata),359,3,12994.2,12889.2,EUR,0,no,0,eligible,Atestado Médico de Carta de Condução,FALSE_NEGATIVE (old store: rejected as not_consultation)
+PT,old_store_order,Consulta Clínica Geral / Check Up (Adultos),Order N from DrOnline (produto no metadata),219,4,7392.65,7282.65,EUR,0,no,0,eligible,Consulta Clínica Geral / Check Up (adultos),FALSE_NEGATIVE (old store: rejected as not_consultation)
+PT,old_store_order,"Gripe, Covid-19 e Infeções Respiratórias",Order N from DrOnline (produto no metadata),175,2,6081.0,6011.0,EUR,0,no,0,eligible,"Gripe, Covid-19 e Infeções Respiratórias",FALSE_NEGATIVE (old store: rejected as not_consultation)
+PT,old_store_order,Consulta de Infeção Urinária,Order N from DrOnline (produto no metadata),175,0,6105.75,6105.75,EUR,0,no,0,eligible,Consulta de Infeção Urinária,FALSE_NEGATIVE (old store: rejected as not_consultation)
+PT,old_store_order,Atestado Profissional,Order N from DrOnline (produto no metadata),172,4,5934.75,5794.75,EUR,0,no,0,eligible,Atestado Profissional,FALSE_NEGATIVE (old store: rejected as not_consultation)
+PT,old_store_order,Renovar Receita Médica,Order N from DrOnline (produto no metadata),138,4,2620.1,2544.1,EUR,0,no,0,eligible,Consulta de Renovação de Tratamento Médico,FALSE_NEGATIVE (old store: rejected as not_consultation)
+PT,old_store_order,Requisição de Exames e Análises Clínicas,Order N from DrOnline (produto no metadata),101,0,1907.95,1907.95,EUR,0,no,0,eligible,Requisição de Exames e Análises Clínicas,FALSE_NEGATIVE (old store: rejected as not_consultation)
+PT,old_store_order,Atestado de licença de caça ou porte de arma,Order N from DrOnline (produto no metadata),66,0,2243.0,2243.0,EUR,0,no,0,eligible,Atestado de Licença de Caça ou Porte de Arma,FALSE_NEGATIVE (old store: rejected as not_consultation)
+PT,booking_description,Atestado de Renovação de Carta de Navegador,Atestado de Renovação de Carta de Navegador,42,0,1513.55,1513.55,EUR,42,no,0,eligible,Atestado de Renovação de Carta de Navegar,FALSE_NEGATIVE
+PT,old_store_order,Consulta de Queda de Cabelo,Order N from DrOnline (produto no metadata),37,0,1238.5,1238.5,EUR,0,no,0,eligible,Consulta de Queda de Cabelo,FALSE_NEGATIVE (old store: rejected as not_consultation)
+PT,old_store_order,Pedir Baixa Médica,Order N from DrOnline (produto no metadata),35,0,1359.15,1359.15,EUR,0,no,0,eligible,Consulta Baixa Médica (Certificado Incapacidade Temporária),FALSE_NEGATIVE (old store: rejected as not_consultation)
+PT,old_store_order,Consulta de Sexologia,Order N from DrOnline (produto no metadata),35,1,1221.5,1186.5,EUR,0,no,0,eligible,Consulta de Sexologia,FALSE_NEGATIVE (old store: rejected as not_consultation)
+PT,old_store_order,Atestado de Renovação de Carta de Navegador,Order N from DrOnline (produto no metadata),33,0,1143.75,1143.75,EUR,0,no,0,eligible,Atestado de Renovação de Carta de Navegar,FALSE_NEGATIVE (old store: rejected as not_consultation)
+PT,old_store_order,Atestado de Mergulho,Order N from DrOnline (produto no metadata),25,0,875.0,875.0,EUR,0,no,0,eligible,Atestado de Mergulho,FALSE_NEGATIVE (old store: rejected as not_consultation)
+PT,old_store_order,Fale com um médico online,Order N from DrOnline (produto no metadata),20,1,700.0,665.0,EUR,0,no,0,eligible,Consulta Clínica Geral / Check Up (adultos),FALSE_NEGATIVE (old store: rejected as not_consultation)
+PT,old_store_order,Consulta da Pílula e Métodos Contraceptivos,Order N from DrOnline (produto no metadata),15,0,521.5,521.5,EUR,0,no,0,eligible,Consulta da Pílula e Métodos Contraceptivos,FALSE_NEGATIVE (old store: rejected as not_consultation)
+PT,old_store_order,Consulta médica de Check-up,Order N from DrOnline (produto no metadata),11,0,383.25,383.25,EUR,0,no,0,eligible,Consulta Clínica Geral / Check Up (adultos),FALSE_NEGATIVE (old store: rejected as not_consultation)
+PT,old_store_order,Tratamento Infecção Urinária,Order N from DrOnline (produto no metadata),11,0,385.0,385.0,EUR,0,no,0,eligible,Consulta de Infeção Urinária,FALSE_NEGATIVE (old store: rejected as not_consultation)
+PT,old_store_order,Consulta das Alergias,Order N from DrOnline (produto no metadata),7,0,245.0,245.0,EUR,0,no,0,eligible,Consulta das Alergias,FALSE_NEGATIVE (old store: rejected as not_consultation)
+PT,old_store_order,Videoconsulta Clínica Geral / Check Up (Adultos),Order N from DrOnline (produto no metadata),4,0,140.0,140.0,EUR,0,no,0,eligible,Consulta Clínica Geral / Check Up (adultos),FALSE_NEGATIVE (old store: rejected as not_consultation)
+PT,booking_description,Driving Licence Medical Certificate,Driving Licence Medical Certificate,3,0,105.0,105.0,EUR,3,no,0,eligible,Atestado Médico de Carta de Condução,FALSE_NEGATIVE
+PT,booking_description,Medical Treatment Renewal,Medical Treatment Renewal,3,0,57.0,57.0,EUR,3,no,0,eligible,Consulta de Renovação de Tratamento Médico,FALSE_NEGATIVE
+PT,booking_description,Sickness Medical Certificate,Sickness Medical Certificate,1,0,35.0,35.0,EUR,1,no,0,eligible,Atestado de Doença,FALSE_NEGATIVE
+PT,booking_description,General Practice Consultation / Check-Up (Adults),General Practice Consultation / Check-Up (Adults),1,0,39.0,39.0,EUR,1,no,0,eligible,Consulta Clínica Geral / Check Up (adultos),FALSE_NEGATIVE
+PT,old_store_order,Atestado Médico Carta Condução e Exame Psicotécnico,Order N from DrOnline (produto no metadata),21,1,1846.75,1703.75,EUR,0,no,0,unclear,Pacote atestado de condução + psicotécnico presencial; a página exclui o psicotécnico presencial,unclear
+PT,old_store_order,Baixas Médicas (Certificados de Incapacidade Temporária) - Referenciação,Order N from DrOnline (produto no metadata),2,0,34.0,34.0,EUR,0,no,0,unclear,"Baixa médica? Referenciação (15-19 €) parece um extra/referenciação, não a consulta",unclear
+PT,booking_description,Baixas Médicas (Certificados de Incapacidade Temporária) – Referenciação,Baixas Médicas (Certificados de Incapacidade Temporária) – Referenciação,1,0,19.0,19.0,EUR,1,no,0,unclear,"Baixa médica? Referenciação (19 €) parece um extra/referenciação, não a consulta",unclear
+PT,booking_description,Atestado Médico Carta de Condução,Atestado Médico Carta de Condução,3256,67,116465.32,114051.82,EUR,3256,yes,3256,eligible,Atestado Médico de Carta de Condução,ok
+PT,booking_description,Consulta Médica Urgente (Adultos),Consulta Médica Urgente (Adultos),1859,62,68411.4,66118.4,EUR,1859,yes,1859,eligible,Consulta Médica Urgente (adultos),ok
+PT,booking_description,Renovação de Tratamento Médico,Renovação de Tratamento Médico,1056,43,20021.9,19207.75,EUR,1056,yes,1056,eligible,Consulta de Renovação de Tratamento Médico,ok
+PT,booking_description,Baixa Médica Online (Certificado de Incapacidade Temporária),Baixa Médica Online (Certificado de Incapacidade Temporária),917,18,35593.2,34897.05,EUR,917,yes,917,eligible,Consulta Baixa Médica (Certificado Incapacidade Temporária),ok
+PT,booking_description,Atestado de Doença,Atestado de Doença,692,18,24776.4,24134.05,EUR,692,yes,692,eligible,Atestado de Doença,ok
+PT,old_store_order,Psiquiatria,Order N from DrOnline (produto no metadata),405,12,31508.6,30572.6,EUR,0,no,0,not_eligible,,ok
+PT,booking_description,Consulta do Viajante,Consulta do Viajante,385,4,14993.55,14837.55,EUR,385,no,0,not_eligible,,ok
+PT,booking_description,Atestado de licença de caça ou porte de arma,Atestado de licença de caça ou porte de arma,359,3,12036.7,11941.7,EUR,359,yes,359,eligible,Atestado de Licença de Caça ou Porte de Arma,ok
+PT,old_store_order,Consulta do Viajante,Order N from DrOnline (produto no metadata),232,0,8949.14,8949.14,EUR,0,no,0,not_eligible,,ok
+PT,booking_description,Consulta de Infeção Urinária,Consulta de Infeção Urinária,215,4,7724.35,7584.35,EUR,215,yes,215,eligible,Consulta de Infeção Urinária,ok
+PT,booking_description,Atestado Profissional,Atestado Profissional,206,7,7544.5,7283.5,EUR,206,yes,206,eligible,Atestado Profissional,ok
+PT,other_description,Subscription creation,Subscription creation,201,18,9709.93,8687.33,EUR,0,no,0,not_consultation,não é pagamento de consulta,ok
+PT,booking_description,Consulta Clínica Geral / Check Up (Adultos),Consulta Clínica Geral / Check Up (Adultos),190,15,6797.05,6268.05,EUR,190,yes,190,eligible,Consulta Clínica Geral / Check Up (adultos),ok
+PT,old_store_order,Endocrinologia,Order N from DrOnline (produto no metadata),183,5,9860.4,9588.15,EUR,0,no,0,not_eligible,,ok
+PT,booking_description,"Gripe, Covid-19 e Infeções Respiratórias","Gripe, Covid-19 e Infeções Respiratórias",176,8,6379.55,6099.55,EUR,176,yes,176,eligible,"Gripe, Covid-19 e Infeções Respiratórias",ok
+PT,old_store_order,Consulta Médica (Infantil),Order N from DrOnline (produto no metadata),169,2,5879.0,5810.75,EUR,0,no,0,not_eligible,,ok
+PT,booking_description,Consulta da Pele,Consulta da Pele,168,3,6473.15,6356.15,EUR,168,no,0,not_eligible,,ok
+PT,old_store_order,Perturbação de Hiperatividade e Défice de Atenção (PHDA) Adultos,Order N from DrOnline (produto no metadata),163,7,12825.0,12265.0,EUR,0,no,0,not_eligible,,ok
+PT,old_store_order,Consulta da Pele,Order N from DrOnline (produto no metadata),158,2,5861.6,5783.6,EUR,0,no,0,not_eligible,,ok
+PT,booking_description,Psiquiatria,Psiquiatria,146,10,11566.37,10770.37,EUR,145,no,0,not_eligible,,ok
+PT,old_store_order,Consulta Inicial de Perda de Peso,Order N from DrOnline (produto no metadata),130,1,7079.35,7020.35,EUR,0,no,0,not_eligible,,ok
+PT,booking_description,Consulta Inicial de Perda de Peso,Consulta Inicial de Perda de Peso,125,2,7171.85,7053.85,EUR,125,no,0,not_eligible,,ok
+PT,booking_description,Consulta Médica (Infantil),Consulta Médica (Infantil),124,2,4825.35,4747.35,EUR,124,no,0,not_eligible,,ok
+PT,old_store_order,Para mim,Order N from DrOnline (produto no metadata),122,4,2705.18,2596.28,EUR,0,no,0,not_consultation,plano antigo (não é consulta),ok
+PT,booking_description,Requisição de Exames e Análises Clínicas,Requisição de Exames e Análises Clínicas,122,5,2315.15,2220.15,EUR,122,yes,122,eligible,Requisição de Exames e Análises Clínicas,ok
+PT,old_store_order,Para mim anual,Order N from DrOnline (produto no metadata),120,9,5068.8,4621.16,EUR,0,no,0,not_consultation,plano antigo (não é consulta),ok
+PT,booking_description,Consulta de Acompanhamento – Perda de Peso,Consulta de Acompanhamento – Perda de Peso,120,4,5770.6,5584.4,EUR,120,no,0,not_eligible,,ok
+PT,booking_description,Atestado Médico Online para Creche e Escola,Atestado Médico Online para Creche e Escola,120,5,4526.15,4343.15,EUR,120,no,0,not_eligible,,ok
+PT,old_store_order,Atestado de Condução e Exame Psicotécnico Presencial (apoio IMTOnline),Order N from DrOnline (produto no metadata),112,3,9914.6,9435.6,EUR,0,no,0,not_eligible,,ok
+PT,old_store_order,Consulta de Acompanhamento - Perda de Peso,Order N from DrOnline (produto no metadata),111,1,5308.4,5259.4,EUR,0,no,0,not_eligible,,ok
+PT,old_store_order,Exame Psicotécnico Presencial de Condução,Order N from DrOnline (produto no metadata),87,7,5023.2,4610.2,EUR,0,no,0,not_eligible,,ok
+PT,old_store_order,Psicologia Clínica Adultos,Order N from DrOnline (produto no metadata),83,2,3967.0,3869.0,EUR,0,no,0,not_eligible,,ok
+PT,old_store_order,Neurologia,Order N from DrOnline (produto no metadata),76,0,4142.25,4142.25,EUR,0,no,0,not_eligible,,ok
+PT,booking_description,Endocrinologia,Endocrinologia,75,6,4105.75,3778.5,EUR,75,no,0,not_eligible,,ok
+PT,old_store_order,Atestado Médico Online para Creche e Escola,Order N from DrOnline (produto no metadata),56,0,1956.5,1956.5,EUR,0,no,0,not_eligible,,ok
+PT,booking_description,Videoconsulta do Viajante casal,Videoconsulta do Viajante casal,55,0,3282.0,3282.0,EUR,55,no,0,not_eligible,,ok
+PT,booking_description,Consulta de Queda de Cabelo,Consulta de Queda de Cabelo,47,0,1833.0,1833.0,EUR,47,yes,47,eligible,Consulta de Queda de Cabelo,ok
+PT,booking_description,Perturbação de Hiperatividade e Défice de Atenção (PHDA) Adultos,Perturbação de Hiperatividade e Défice de Atenção (PHDA) Adultos,47,3,3892.24,3648.74,EUR,47,no,0,not_eligible,,ok
+PT,old_store_order,Videoconsulta do Viajante casal,Order N from DrOnline (produto no metadata),46,0,2682.0,2661.0,EUR,0,no,0,not_eligible,,ok
+PT,other_description,Subscription update,Subscription update,45,13,2375.7,1593.7,EUR,0,no,0,not_consultation,não é pagamento de consulta,ok
+PT,booking_description,Consulta de Sexologia,Consulta de Sexologia,45,2,1732.1,1654.1,EUR,45,yes,45,eligible,Consulta de Sexologia,ok
+PT,old_store_order,Pedopsiquiatria,Order N from DrOnline (produto no metadata),43,1,3408.0,3328.0,EUR,0,no,0,not_eligible,,ok
+PT,old_store_order,Psiquiatra,Order N from DrOnline (produto no metadata),43,1,3348.0,3268.0,EUR,0,no,0,not_eligible,,ok
+PT,booking_description,Consulta Inicial de Perda de Peso .,Consulta Inicial de Perda de Peso .,37,1,1105.5,1075.5,EUR,37,no,0,not_eligible,,ok
+PT,other_description,Medication Prescription Request,Medication Prescription Request,31,2,1210.0,1130.0,EUR,0,no,0,not_consultation,não é pagamento de consulta,ok
+PT,old_store_order,Acerto de pagamento,Order N from DrOnline (produto no metadata),29,0,643.0,643.0,EUR,0,no,0,not_consultation,acerto/extra de pagamento (não é consulta),ok
+PT,old_store_order,Psiquiatria com Relatório,Order N from DrOnline (produto no metadata),27,0,3198.25,3198.25,EUR,0,no,0,not_eligible,,ok
+PT,old_store_order,Ginecologia,Order N from DrOnline (produto no metadata),26,5,1427.25,1152.25,EUR,0,no,0,not_eligible,,ok
+PT,old_store_order,Para nos anual,Order N from DrOnline (produto no metadata),25,0,2311.6,2311.6,EUR,0,no,0,not_consultation,plano antigo (não é consulta),ok
+PT,old_store_order,Para nos,Order N from DrOnline (produto no metadata),25,0,774.9,774.9,EUR,0,no,0,not_consultation,plano antigo (não é consulta),ok
+PT,booking_description,Consulta da Pílula e Métodos Contraceptivos,Consulta da Pílula e Métodos Contraceptivos,25,1,941.25,902.25,EUR,25,yes,25,eligible,Consulta da Pílula e Métodos Contraceptivos,ok
+PT,old_store_order,"Atestado Médico Online para Creche, Escola ou Universidade",Order N from DrOnline (produto no metadata),22,0,656.0,656.0,EUR,0,no,0,not_eligible,,ok
+PT,old_store_order,Urgências Pediátricas,Order N from DrOnline (produto no metadata),22,0,1089.0,1089.0,EUR,0,no,0,not_eligible,,ok
+PT,old_store_order,Consulta da Dor,Order N from DrOnline (produto no metadata),20,1,726.0,687.0,EUR,0,no,0,not_eligible,,ok
+PT,booking_description,Videoconsulta de Saúde da Mulher,Videoconsulta de Saúde da Mulher,20,0,783.0,783.0,EUR,20,no,0,not_eligible,,ok
+PT,old_store_order,Relatório de Especialidade,Order N from DrOnline (produto no metadata),19,0,830.0,830.0,EUR,0,no,0,not_eligible,,ok
+PT,old_store_order,Transtorno do Déficit de Atenção com Hiperatividade (TDAH) Adultos,Order N from DrOnline (produto no metadata),19,2,1512.0,1360.0,EUR,0,no,0,not_eligible,,ok
+PT,old_store_order,Consulta da Menopausa,Order N from DrOnline (produto no metadata),18,0,1428.0,1428.0,EUR,0,no,0,not_eligible,,ok
+PT,old_store_order,Pediatria,Order N from DrOnline (produto no metadata),18,1,936.0,881.0,EUR,0,no,0,not_eligible,,ok
+PT,booking_description,Consulta da Dor,Consulta da Dor,18,0,664.0,664.0,EUR,18,no,0,not_eligible,,ok
+PT,booking_description,Neurologia,Neurologia,18,1,949.0,894.0,EUR,18,no,0,not_eligible,,ok
+PT,old_store_order,Consulta Dr.Família,Order N from DrOnline (produto no metadata),16,4,320.0,240.0,EUR,0,no,0,not_consultation,plano antigo (não é consulta),ok
+PT,booking_description,Atestado de Mergulho,Atestado de Mergulho,16,0,622.05,622.05,EUR,16,yes,16,eligible,Atestado de Mergulho,ok
+PT,old_store_order,Videoconsulta de Saúde da Mulher,Order N from DrOnline (produto no metadata),15,0,523.25,523.25,EUR,0,no,0,not_eligible,,ok
+PT,old_store_order,Perturbação de Hiperatividade e Défice de Atenção (PHDA) Infantil,Order N from DrOnline (produto no metadata),15,0,1350.0,1350.0,EUR,0,no,0,not_eligible,,ok
+PT,booking_description,Saúde do Homem,Saúde do Homem,14,1,681.1,632.1,EUR,14,no,0,not_eligible,,ok
+PT,old_store_order,Saúde do Homem,Order N from DrOnline (produto no metadata),12,0,528.0,528.0,EUR,0,no,0,not_eligible,,ok
+PT,booking_description,Consulta da Menopausa,Consulta da Menopausa,12,0,956.0,956.0,EUR,12,no,0,not_eligible,,ok
+PT,booking_description,Videoconsulta do Viajante para Casal +1 criança,Videoconsulta do Viajante para Casal +1 criança,12,0,1021.0,1021.0,EUR,12,no,0,not_eligible,,ok
+PT,old_store_order,Plano DrOnline,Order N from DrOnline (produto no metadata),11,0,164.89,164.89,EUR,0,no,0,not_consultation,plano antigo (não é consulta),ok
+PT,old_store_order,Psicologia Infantil e Juvenil,Order N from DrOnline (produto no metadata),11,0,524.1,524.1,EUR,0,no,0,not_eligible,,ok
+PT,booking_description,Psicologia Clínica Adultos,Psicologia Clínica Adultos,11,0,539.0,539.0,EUR,11,no,0,not_eligible,,ok
+PT,booking_description,Pedopsiquiatria,Pedopsiquiatria,10,2,796.0,640.0,EUR,10,no,0,not_eligible,,ok
+PT,old_store_order,Consulta de Nutrição,Order N from DrOnline (produto no metadata),9,0,315.0,315.0,EUR,0,no,0,not_eligible,,ok
+PT,booking_description,Urgências Pediátricas,Urgências Pediátricas,9,0,447.5,447.5,EUR,9,no,0,not_eligible,,ok
+PT,old_store_order,Psicologia Clinica Adultos com Relatório,Order N from DrOnline (produto no metadata),8,1,541.65,472.65,EUR,0,no,0,not_eligible,,ok
+PT,old_store_order,Videoconsulta do Viajante para Casal +1 criança,Order N from DrOnline (produto no metadata),8,0,711.0,711.0,EUR,0,no,0,not_eligible,,ok
+PT,old_store_order,Terapia de Casal / Familiar,Order N from DrOnline (produto no metadata),7,0,385.0,385.0,EUR,0,no,0,not_eligible,,ok
+PT,old_store_order,Videoconsulta do Viajante para Casal +2 criança,Order N from DrOnline (produto no metadata),7,0,694.0,694.0,EUR,0,no,0,not_eligible,,ok
+PT,booking_description,Psiquiatria com Relatório,Psiquiatria com Relatório,7,0,882.5,882.5,EUR,7,no,0,not_eligible,,ok
+PT,old_store_order,Consulta de Nutrição Follow-up,Order N from DrOnline (produto no metadata),5,0,175.0,175.0,EUR,0,no,0,not_eligible,,ok
+PT,old_store_order,Dependências Tóxicas e Comportamentais,Order N from DrOnline (produto no metadata),5,1,388.0,308.0,EUR,0,no,0,not_eligible,,ok
+PT,other_description,(sem descrição) form: Herpes Genital,,5,0,75.0,75.0,EUR,0,no,0,not_consultation,não é pagamento de consulta,ok
+PT,booking_description,Consulta das Alergias,Consulta das Alergias,5,0,191.0,191.0,EUR,5,yes,5,eligible,Consulta das Alergias,ok
+PT,old_store_order,Dermatologia,Order N from DrOnline (produto no metadata),4,1,241.0,210.0,EUR,0,no,0,not_eligible,,ok
+PT,old_store_order,Consulta de Hipertensão,Order N from DrOnline (produto no metadata),4,0,156.0,156.0,EUR,0,no,0,not_eligible,,ok
+PT,booking_description,Consulta de Pediatria,Consulta de Pediatria,4,0,217.25,217.25,EUR,4,no,0,not_eligible,,ok
+PT,booking_description,Consulta de Acompanhamento – Perda de Peso .,Consulta de Acompanhamento – Perda de Peso .,4,0,120.0,120.0,EUR,4,no,0,not_eligible,,ok
+PT,old_store_order,Para todos anual,Order N from DrOnline (produto no metadata),3,0,561.76,561.76,EUR,0,no,0,not_consultation,plano antigo (não é consulta),ok
+PT,old_store_order,Consulta da Enxaqueca,Order N from DrOnline (produto no metadata),3,0,165.0,165.0,EUR,0,no,0,not_eligible,,ok
+PT,booking_description,Perturbação de Hiperatividade e Défice de Atenção (PHDA) Infantil,Perturbação de Hiperatividade e Défice de Atenção (PHDA) Infantil,3,0,261.0,261.0,EUR,3,no,0,not_eligible,,ok
+PT,booking_description,Consulta da Enxaqueca,Consulta da Enxaqueca,3,0,159.5,159.5,EUR,3,no,0,not_eligible,,ok
+PT,booking_description,Videoconsulta do Viajante para Casal +2 criança,Videoconsulta do Viajante para Casal +2 criança,3,0,330.0,330.0,EUR,3,no,0,not_eligible,,ok
+PT,old_store_order,Videoconsulta de Infertilidade,Order N from DrOnline (produto no metadata),2,0,110.0,110.0,EUR,0,no,0,not_eligible,,ok
+PT,old_store_order,Videoconsulta do Viajante para Casal +3 crianças,Order N from DrOnline (produto no metadata),2,0,280.0,280.0,EUR,0,no,0,not_eligible,,ok
+PT,old_store_order,Reumatologia,Order N from DrOnline (produto no metadata),2,2,110.0,0.0,EUR,0,no,0,not_eligible,,ok
+PT,booking_description,Pain Consultation,Pain Consultation,2,1,78.0,39.0,EUR,2,no,0,not_eligible,,ok
+PT,old_store_order,Consulta de Nutrição Be-Slim,Order N from DrOnline (produto no metadata),1,0,35.0,35.0,EUR,0,no,0,not_eligible,,ok
+PT,old_store_order,Consulta Médica Infantil,Order N from DrOnline (produto no metadata),1,0,35.0,35.0,EUR,0,no,0,not_eligible,,ok
+PT,old_store_order,Transtorno do Espectro do Autismo,Order N from DrOnline (produto no metadata),1,0,80.0,80.0,EUR,0,no,0,not_eligible,,ok
+PT,old_store_order,Consulta Menopausa,Order N from DrOnline (produto no metadata),1,0,72.0,72.0,EUR,0,no,0,not_eligible,,ok
+PT,booking_description,Psychiatry,Psychiatry,1,0,60.0,60.0,EUR,1,no,0,not_eligible,,ok
+PT,booking_description,Adult ADHD (Attention-Deficit/Hyperactivity Disorder),Adult ADHD (Attention-Deficit/Hyperactivity Disorder),1,0,80.0,80.0,EUR,1,no,0,not_eligible,,ok
+PT,booking_description,Ginecologia,Ginecologia,1,0,52.25,52.25,EUR,1,no,0,not_eligible,,ok
+PT,booking_description,Dependências Tóxicas e Comportamentais,Dependências Tóxicas e Comportamentais,1,0,80.0,80.0,EUR,1,no,0,not_eligible,,ok
+PT,old_store_order,Consulta de Nutrição Desportiva,Order N from DrOnline (produto no metadata),1,0,35.0,35.0,EUR,0,no,0,not_eligible,,ok
+PT,booking_description,Videoconsulta do Viajante para Casal +3 crianças,Videoconsulta do Viajante para Casal +3 crianças,1,0,140.0,140.0,EUR,1,no,0,not_eligible,,ok
+PT,booking_description,Medical Consultation (Children),Medical Consultation (Children),1,0,39.0,39.0,EUR,1,no,0,not_eligible,,ok
+PT,booking_description,Consulta de Amamentação,Consulta de Amamentação,1,0,60.0,60.0,EUR,1,no,0,not_eligible,,ok
+PT,booking_description,Consulta de Hipertensão,Consulta de Hipertensão,1,1,39.0,0.0,EUR,1,no,0,not_eligible,,ok
+UK,booking_description,General GP Appointment (Patchs),General GP Appointment (Patchs),279,5,12555.0,12330.0,GBP,279,no,0,eligible,Online GP Appointment (parceiro Patchs),FALSE_NEGATIVE
+UK,booking_description,General GP Video Appointment (loyalty discount),General GP Video Appointment (loyalty discount),42,0,1890.0,1890.0,GBP,42,no,0,eligible,Online GP Appointment,FALSE_NEGATIVE
+UK,booking_description,General GP appointment (Way's Pharmacy),General GP appointment (Way's Pharmacy),23,2,1348.15,1230.15,GBP,23,no,0,eligible,Online GP Appointment (parceiro Way's Pharmacy),FALSE_NEGATIVE
+UK,old_store_order,Disability Access Support Letter,Order N from DrOnline (produto no metadata),13,2,715.0,605.0,GBP,0,no,0,eligible,Disability Access Support Letter,FALSE_NEGATIVE (old store: rejected as not_consultation)
+UK,old_store_order,Self-certification,Order N from DrOnline (produto no metadata),8,0,40.0,40.0,GBP,0,no,0,eligible,Self-Certification Sickness Certificate,FALSE_NEGATIVE (old store: rejected as not_consultation)
+UK,booking_description,General GP Appointment (Totum),General GP Appointment (Totum),7,0,390.2,390.2,GBP,7,no,0,eligible,Online GP Appointment (parceiro Totum),FALSE_NEGATIVE
+UK,booking_description,Sick Note Appt (Way's Pharmacy),Sick Note Appt (Way's Pharmacy),4,0,188.65,188.65,GBP,4,no,0,eligible,Sick Note Video Consultation (parceiro Way's Pharmacy),FALSE_NEGATIVE
+UK,booking_description,Self-referral Appointmenrt (Way's Pharmacy),Self-referral Appointmenrt (Way's Pharmacy),4,0,160.0,160.0,GBP,4,no,0,eligible,Self Referral Video Consultation (parceiro Way's Pharmacy),FALSE_NEGATIVE
+UK,old_store_order,Travel With Medication Letter,Order N from DrOnline (produto no metadata),3,0,165.0,165.0,GBP,0,no,0,eligible,Travel With Medication Letter,FALSE_NEGATIVE (old store: rejected as not_consultation)
+UK,booking_description,Sick note video appointment (Totum),Sick note video appointment (Totum),2,0,83.85,76.7,GBP,2,no,0,eligible,Sick Note Video Consultation (parceiro Totum),FALSE_NEGATIVE
+UK,booking_description,General GP Appointment 30 Mins (Patchs),General GP Appointment 30 Mins (Patchs),1,0,90.0,90.0,GBP,1,no,0,eligible,Online GP Appointment (parceiro Patchs),FALSE_NEGATIVE
+UK,booking_description,Medical Letter,Medical Letter,91,5,4661.75,4389.15,GBP,91,yes,91,unclear,Alias aceite hoje no código; pode ser qualquer carta médica (incl. cartas não cobertas),ACCEPTED_BUT_UNCLEAR
+UK,booking_description,General GP Video Appointment - 15 minutes,General GP Video Appointment,7665,152,426982.85,418477.85,GBP,7665,yes,7665,eligible,Online GP Appointment,ok
+UK,other_description,(sem descrição) typeform,,1230,19,246978.51,242074.76,GBP,0,no,0,not_consultation,não é pagamento de consulta,ok
+UK,booking_description,General GP Video Appointment,General GP Video Appointment,1203,26,71355.0,69802.0,GBP,1203,yes,1203,eligible,Online GP Appointment,ok
+UK,booking_description,Children’s Online Consultation,Children’s Online Consultation,1081,40,56827.2,54539.2,GBP,1081,no,0,not_eligible,,ok
+UK,booking_description,Sick Note Video Appointment,Sick Note Video Appointment,494,24,22689.8,21543.8,GBP,494,yes,494,eligible,Sick Note Video Consultation,ok
+UK,other_description,Subscription update,Subscription update,415,21,14558.98,12989.98,GBP,0,no,0,not_consultation,não é pagamento de consulta,ok
+UK,booking_description,Dermatology GP Appointment,Dermatology GP Appointment,201,8,11853.1,11375.1,GBP,201,no,0,not_eligible,,ok
+UK,booking_description,Video Consultation for Scans (TOPMRI),Video Consultation for Scans (TOPMRI),165,16,4950.0,4470.0,GBP,165,no,0,not_eligible,,ok
+UK,other_description,Invoice # via payment link,Invoice #43207 via payment link | Invoice #42656 via payment link | Invoice #42562 via payment link | Invoice #42559 via payment link | Invoice #42267 via payment link | Invoice #42393 via payment link | Invoice #42345 via payment link | Invoice #42265 via payment link | Invoice #41978 via payment link | Invoice #41880 via payment link | Invoice #41844 via payment link | Invoice #41840 via payment link | Invoice #41749 via payment link | Invoice #40415 via payment link | Invoice #41360 via payment link | Invoice #41287 via payment link | Invoice #41269 via payment link | Invoice #41264 via payment link | Invoice #41225 via payment link | Invoice #41114 via payment link | Invoice #40994 via payment link | Invoice #40899 via payment link | Invoice #40776 via payment link | Invoice #40546 via payment link | Invoice #40275 via payment link | Invoice #40230 via payment link | Invoice #40229 via payment link | Invoice #39730 via payment link | Invoice #39875 via payment link | Invoice #39804 via payment link | Invoice #39767 via payment link | Invoice #39228 via payment link | Invoice #39125 via payment link | Invoice #39066 via payment link | Invoice #39035 via payment link | Invoice #38846 via payment link | Invoice #38706 via payment link | Invoice #38700 via payment link | Invoice #38615 via payment link | Invoice #38449 via payment link | Invoice #38440 via payment link | Invoice #38432 via payment link | Invoice #38361 via payment link | Invoice #37710 via payment link | Invoice #37576 via payment link | Invoice #37508 via payment link | Invoice #37505 via payment link | Invoice #37474 via payment link | Invoice #37443 via payment link | Invoice #37292 via payment link | Invoice #37286 via payment link | Invoice #37209 via payment link | Invoice #37168 via payment link | Invoice #37157 via payment link | Invoice #36571 via payment link | Invoice #37055 via payment link | Invoice #36898 via payment link | Invoice #36875 via payment link | Invoice #36830 via payment link | Invoice #36628 via payment link | Invoice #36322 via payment link | Invoice #36613 via payment link | Invoice #36527 via payment link | Invoice #36284 via payment link | Invoice #36423 via payment link | Invoice #36416 via payment link | Invoice #36332 via payment link | Invoice #36202 via payment link | Invoice #36097 via payment link | Invoice #36001 via payment link | Invoice #35917 via payment link | Invoice #35901 via payment link | Invoice #35786 via payment link | Invoice #35378 via payment link | Invoice #35684 via payment link | Invoice #35636 via payment link | Invoice #35434 via payment link | Invoice #35422 via payment link | Invoice #35398 via payment link | Invoice #35311 via payment link | Invoice #35258 via payment link | Invoice #35155 via payment link | Invoice #35103 via payment link | Invoice #35106 via payment link | Invoice #35080 via payment link | Invoice #35048 via payment link | Invoice #34850 via payment link | Invoice #34851 via payment link | Invoice #34854 via payment link | Invoice #34722 via payment link | Invoice #34717 via payment link | Invoice #34689 via payment link | Invoice #34125 via payment link | Invoice #34378 via payment link | Invoice #34373 via payment link | Invoice #34367 via payment link | Invoice #34351 via payment link | Invoice #34343 via payment link | Invoice #34304 via payment link | Invoice #34268 via payment link | Invoice #34169 via payment link | Invoice #34161 via payment link | Invoice #34087 via payment link | Invoice #33865 via payment link | Invoice #31923 via payment link | Invoice #33619 via payment link | Invoice #33586 via payment link | Invoice #33587 via payment link | Invoice #33519 via payment link | Invoice #33504 via payment link | Invoice #33479 via payment link | Invoice #33469 via payment link | Invoice #33456 via payment link | Invoice #33420 via payment link | Invoice #33429 via payment link | Invoice #33409 via payment link | Invoice #33003 via payment link | Invoice #33108 via payment link | Invoice #33078 via payment link | Invoice #32938 via payment link | Invoice #32174 via payment link | Invoice #32720 via payment link | Invoice #32621 via payment link | Invoice #32567 via payment link | Invoice #32524 via payment link | Invoice #32477 via payment link | Invoice #32465 via payment link | Invoice #32420 via payment link | Invoice #32186 via payment link | Invoice #32201 via payment link | Invoice #31666 via payment link | Invoice #32202 via payment link | Invoice #32172 via payment link | Invoice #31690 via payment link | Invoice #32076 via payment link | Invoice #31935 via payment link | Invoice #31933 via payment link | Invoice #31922 via payment link | Invoice #31856 via payment link | Invoice #31717 via payment link | Invoice #31392 via payment link | Invoice #31415 via payment link | Invoice #31356 via payment link | Invoice #31387 via payment link | Invoice #31346 via payment link | Invoice #31303 via payment link | Invoice #30872 via payment link | Invoice #30728 via payment link | Invoice #30588 via payment link | Invoice #30563 via payment link | Invoice #30335 via payment link | Invoice #30470 via payment link | Invoice #30440 via payment link | Invoice #30458 via payment link | Invoice #30301 via payment link | Invoice #30231 via payment link | Invoice #29973 via payment link | Invoice #29990 via payment link | Invoice #29523 via payment link | Invoice #28993 via payment link | Invoice #28958 via payment link | Invoice #28884 via payment link | Invoice #28824 via payment link,164,4,29300.45,28345.45,GBP,0,no,0,not_consultation,não é pagamento de consulta,ok
+UK,booking_description,Children's Online Consultation,Children's Online Consultation,146,2,8668.0,8550.0,GBP,146,no,0,not_eligible,,ok
+UK,booking_description,Acute Medicine Prescription Video Appointment- 10 mins,Acute Medicine Prescription Video Appointment,111,1,4674.0,4638.0,GBP,111,yes,111,eligible,Medicine Treatment Video Appointment,ok
+UK,other_description,Subscription creation,Subscription creation,97,14,7241.9,5965.91,GBP,0,no,0,not_consultation,não é pagamento de consulta,ok
+UK,booking_description,Self Referral Video Appointment - 10 minutes,Self Referral Video Appointment,92,3,3504.0,3388.0,GBP,92,yes,92,eligible,Self Referral Video Consultation,ok
+UK,booking_description,Mental Wellness Video Appointment - 30mins,Mental Wellness Video Appointment,81,2,6778.6,6616.6,GBP,81,no,0,not_eligible,,ok
+UK,booking_description,Follow up GP appointment - 15 mins,Follow up GP appointment,75,2,3675.0,3577.0,GBP,75,yes,75,eligible,Online GP Appointment,ok
+UK,booking_description,Weight Loss (GLP-1) Advice Consultation,Weight Loss (GLP-1) Advice Consultation,52,4,1300.0,1200.0,GBP,52,no,0,not_eligible,,ok
+UK,booking_description,Scan Results Discussion,Scan Results Discussion,48,0,2160.0,2160.0,GBP,48,no,0,not_eligible,,ok
+UK,booking_description,Sick note video appointment,Sick note video appointment,43,0,2107.0,2107.0,GBP,43,yes,43,eligible,Sick Note Video Consultation,ok
+UK,booking_description,(NEW) Weight Loss - Mounjaro 5mg - Follow Up,(NEW) Weight Loss,43,1,8944.0,8670.0,GBP,43,no,0,not_eligible,,ok
+UK,booking_description,medneo: Scan Referral & Results Discussion Service- provided by Dr.Online UK,medneo: Scan Referral & Results Discussion Service- provided by Dr.Online UK,39,1,2691.0,2622.0,GBP,39,no,0,not_eligible,,ok
+UK,booking_description,Self Referral Video Appointment - 10 mins,Self Referral Video Appointment,31,0,1240.0,1240.0,GBP,31,yes,31,eligible,Self Referral Video Consultation,ok
+UK,booking_description,(NEW) Weight Loss - Mounjaro 2.5mg - Follow Up,(NEW) Weight Loss,24,1,4464.0,4278.0,GBP,24,no,0,not_eligible,,ok
+UK,booking_description,(NEW) Weight Loss - Mounjaro 7.5mg - Follow Up,(NEW) Weight Loss,23,0,6118.0,6038.0,GBP,23,no,0,not_eligible,,ok
+UK,booking_description,Acute Medicine Treatment Video Appointment,Acute Medicine Treatment Video Appointment,18,0,1062.0,1062.0,GBP,18,yes,18,eligible,Medicine Treatment Video Appointment,ok
+UK,booking_description,Women's Health Video Consultation - Initial Appointment,Women's Health Video Consultation,17,0,1343.0,1343.0,GBP,17,no,0,not_eligible,,ok
+UK,booking_description,(NEW) Weight Loss - Mounjaro 15mg - Follow Up,(NEW) Weight Loss,14,0,4851.0,4851.0,GBP,14,no,0,not_eligible,,ok
+UK,booking_description,(NEW) Weight Loss - Mounjaro 12.5mg - Follow Up,(NEW) Weight Loss,13,0,4199.0,3935.0,GBP,13,no,0,not_eligible,,ok
+UK,booking_description,General GP Video Appointment - 30 minutes,General GP Video Appointment,13,2,1170.0,990.0,GBP,13,yes,13,eligible,Online GP Appointment,ok
+UK,booking_description,(NEW) Weight Loss - Mounjaro 10mg - Follow Up,(NEW) Weight Loss,11,0,3300.0,3300.0,GBP,11,no,0,not_eligible,,ok
+UK,old_store_order,Pregnancy Fit-to-fly,Order N from DrOnline (produto no metadata),9,3,550.0,330.0,GBP,0,no,0,not_eligible,,ok
+UK,booking_description,Men's Health Video Appointment 30 mins,Men's Health Video Appointment,9,2,738.0,554.0,GBP,9,no,0,not_eligible,,ok
+UK,booking_description,Scan Result discussion (Affidea),Scan Result discussion (Affidea),8,0,360.0,360.0,GBP,8,no,0,not_eligible,,ok
+UK,booking_description,(NEW) Weight Loss - Mounjaro 2.5mg,(NEW) Weight Loss,7,0,1302.0,1302.0,GBP,7,no,0,not_eligible,,ok
+UK,booking_description,Mental Health Coaching Introduction Appointment 45 mins,Mental Health Coaching Introduction Appointment,6,0,478.8,478.8,GBP,6,no,0,not_eligible,,ok
+UK,booking_description,Children's (Under 18s) Online Consultation (Patchs),Children's (Under 18s) Online Consultation (Patchs),6,0,270.0,270.0,GBP,6,no,0,not_eligible,,ok
+UK,booking_description,(NEW) Weight Loss - Wegovy 1.7mg - Follow up,(NEW) Weight Loss,5,0,776.25,776.25,GBP,5,no,0,not_eligible,,ok
+UK,booking_description,(NEW) Weight Loss - Mounjaro 5mg,(NEW) Weight Loss,5,0,1040.0,1040.0,GBP,5,no,0,not_eligible,,ok
+UK,old_store_order,STI screening,Order N from DrOnline (produto no metadata),5,0,450.0,450.0,GBP,0,no,0,not_eligible,,ok
+UK,booking_description,BeSlim Nutrition Consultation,BeSlim Nutrition Consultation,5,0,175.0,175.0,GBP,5,no,0,not_eligible,,ok
+UK,booking_description,(NEW) Weight Loss - Mounjaro 2.5mg - Peppy Referral,(NEW) Weight Loss,4,0,703.02,619.02,GBP,4,no,0,not_eligible,,ok
+UK,booking_description,(NEW) Weight Loss - Wegovy 1mg - Follow up,(NEW) Weight Loss,4,1,529.0,396.75,GBP,4,no,0,not_eligible,,ok
+UK,booking_description,Women's Health Consultation - follow-up,Women's Health Consultation,3,0,177.0,177.0,GBP,3,no,0,not_eligible,,ok
+UK,booking_description,Event or activity cancellation letter,Event or activity cancellation letter,3,0,155.0,155.0,GBP,3,no,0,not_eligible,,ok
+UK,booking_description,(NEW) Weight Loss - Wegovy 0.25mg - Follow up,(NEW) Weight Loss,3,0,396.75,396.75,GBP,3,no,0,not_eligible,,ok
+UK,booking_description,(NEW) Weight Loss - Mounjaro 15mg,(NEW) Weight Loss,2,0,693.0,693.0,GBP,2,no,0,not_eligible,,ok
+UK,booking_description,(NEW) Weight Loss - Mounjaro 7.5mg - Follow Up - Peppy Referral,(NEW) Weight Loss,2,0,482.0,482.0,GBP,2,no,0,not_eligible,,ok
+UK,booking_description,GLP Advice appointment - Peppy Referral,GLP Advice appointment,2,0,90.0,90.0,GBP,2,no,0,not_eligible,,ok
+UK,booking_description,Men's Health Appointment (Way's Pharmacy),Men's Health Appointment (Way's Pharmacy),2,0,118.0,118.0,GBP,2,no,0,not_eligible,,ok
+UK,old_store_order,Fit-to-cruise Medical Certificate,Order N from DrOnline (produto no metadata),2,0,110.0,110.0,GBP,0,no,0,not_eligible,,ok
+UK,old_store_order,Thyroid,Order N from DrOnline (produto no metadata),2,0,120.0,120.0,GBP,0,no,0,not_eligible,,ok
+UK,booking_description,"(NEW) Weight Loss - Mounjaro Starter Pack (2.5mg, 5mg & 7.5mg only)",(NEW) Weight Loss,2,0,1267.0,909.5,GBP,2,no,0,not_eligible,,ok
+UK,other_description,(sem descrição) form: Hair loss repeat,,2,0,38.0,38.0,GBP,0,no,0,not_consultation,não é pagamento de consulta,ok
+UK,booking_description,Weight Loss - Wegovy Oral Tablet 25mg Follow Up,Weight Loss,1,0,224.25,224.25,GBP,1,no,0,not_eligible,,ok
+UK,booking_description,Weight Loss - Wegovy Oral Tablet 1.5mg,Weight Loss,1,0,109.15,109.15,GBP,1,no,0,not_eligible,,ok
+UK,booking_description,Foundayo (orforglipron) 0.8mg - 30 tablets - Follow Up,Foundayo (orforglipron) 0.8mg,1,0,109.0,109.0,GBP,1,no,0,not_eligible,,ok
+UK,booking_description,(NEW) Weight Loss - Wegovy 2.4mg - Follow up,(NEW) Weight Loss,1,0,223.25,223.25,GBP,1,no,0,not_eligible,,ok
+UK,booking_description,Children's GP Consultation (Totum),Children's GP Consultation (Totum),1,1,59.0,0.0,GBP,1,no,0,not_eligible,,ok
+UK,booking_description,Women's Health Appt (Way's Pharmacy),Women's Health Appt (Way's Pharmacy),1,0,79.0,79.0,GBP,1,no,0,not_eligible,,ok
+UK,old_store_order,Gym or Health Club Membership Cancellation Letter,Order N from DrOnline (produto no metadata),1,0,55.0,55.0,GBP,0,no,0,not_eligible,,ok
+UK,booking_description,Men’s Health Video Appointment - 15 mins,Men’s Health Video Appointment,1,0,55.0,55.0,GBP,1,no,0,not_eligible,,ok
+UK,booking_description,Weight Loss - Wegovy Oral Tablet 1.5mg Follow Up,Weight Loss,1,0,109.15,109.15,GBP,1,no,0,not_eligible,,ok
+UK,old_store_order,University or College Sickness Letter,Order N from DrOnline (produto no metadata),1,0,55.0,55.0,GBP,0,no,0,not_eligible,,ok
+UK,booking_description,(NEW) Weight Loss - Wegovy 1.7mg - Follow up - Peppy Referral,(NEW) Weight Loss,1,0,140.0,140.0,GBP,1,no,0,not_eligible,,ok
+UK,booking_description,Mental Wellness Appt (Way's Pharmacy),Mental Wellness Appt (Way's Pharmacy),1,0,90.0,90.0,GBP,1,no,0,not_eligible,,ok
+UK,booking_description,(NEW) Weight Loss - Mounjaro 2.5mg w/ Nutritionist,(NEW) Weight Loss,1,0,206.0,206.0,GBP,1,no,0,not_eligible,,ok
+UK,booking_description,(NEW) Weight Loss - Mounjaro 7.5mg,(NEW) Weight Loss,1,0,266.0,186.0,GBP,1,no,0,not_eligible,,ok
+UK,booking_description,Flores - Children’s Online Consultation,Flores,1,0,59.0,59.0,GBP,1,no,0,not_eligible,,ok
+UK,booking_description,CoreMed Solutions: Scan Referral/ Results Discussion Service- provided by Dr.Online UK,CoreMed Solutions: Scan Referral/ Results Discussion Service- provided by Dr.Online UK,1,0,60.0,60.0,GBP,1,no,0,not_eligible,,ok
+UK,old_store_order,PSA || Vit B 12 || Vitamin D,Order N from DrOnline (produto no metadata),1,0,180.0,180.0,GBP,0,no,0,not_eligible,,ok
+UK,booking_description,"(NEW) Weight Loss - Mounjaro Starter Pack W/ Nutritionist (2.5mg, 5mg & 7.5mg only)",(NEW) Weight Loss,1,1,653.5,0.0,GBP,1,no,0,not_eligible,,ok
+UK,other_description,(sem descrição) form: Premature Ejaculation questionnaire,,1,0,25.0,25.0,GBP,0,no,0,not_consultation,não é pagamento de consulta,ok
+UK,booking_description,(NEW) Weight Loss - Mounjaro 5mg - Follow Up - Peppy Referral,(NEW) Weight Loss,1,0,203.0,203.0,GBP,1,no,0,not_eligible,,ok
+UK,booking_description,(NEW) Weight Loss - Mounjaro 12.5mg,(NEW) Weight Loss,1,0,323.0,186.0,GBP,1,no,0,not_eligible,,ok
+UK,booking_description,Weight Loss Starter Pack - 1st Appointment (Peppy Referral),Weight Loss Starter Pack,1,0,593.0,593.0,GBP,1,no,0,not_eligible,,ok
+UK,booking_description,Lifestyle Video Appointment - 30 mins,Lifestyle Video Appointment,1,0,90.0,90.0,GBP,1,no,0,not_eligible,,ok
