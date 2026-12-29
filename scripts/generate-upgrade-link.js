@@ -33,7 +33,8 @@ import {
   DEFAULT_UPGRADE_CHECKOUT_BASE,
   DEFAULT_UPGRADE_UTM_SOURCE,
   isConsultationPayment,
-  isPlusGpConsultation,
+  isPlusIncludedConsultation,
+  marketFromUpgradeContext,
   resolvePaymentIntentId,
   signUpgradeToken,
   upgradeCheckoutBaseForCountry,
@@ -168,8 +169,12 @@ async function assertPlusGpConsultation(paymentIntentId) {
   const charge = paymentIntent?.latest_charge && typeof paymentIntent.latest_charge === 'object'
     ? paymentIntent.latest_charge
     : null;
-  if (!isConsultationPayment(paymentIntent) || !isPlusGpConsultation(paymentIntent, charge)) {
-    const err = new Error('Este PaymentIntent não é uma consulta de medicina geral / GP incluída no Dr.Online Plus.');
+  const market = marketFromUpgradeContext({
+    country: process.env.COUNTRY || 'pt',
+    currency: paymentIntent?.currency,
+  });
+  if (!isConsultationPayment(paymentIntent) || !isPlusIncludedConsultation(paymentIntent, charge, market)) {
+    const err = new Error('Este PaymentIntent não é uma consulta incluída a 0 € no Dr.Online Plus deste país.');
     err.code = 'not_eligible';
     throw err;
   }

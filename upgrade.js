@@ -144,39 +144,77 @@ const CONSULTATION_TYPE_META_KEYS = [
   'specialty', 'speciality', 'service', 'product', 'appointment', 'consultation',
 ];
 
-const PLUS_GP_ALLOWLIST = [
-  /\bclinica geral\b/,
-  /\bmedicina geral\b/,
-  /\bgeneral medicine\b/,
-  /\bfamily medicine\b/,
-  /\bfamily doctor\b/,
-  /\bmedico de familia\b/,
-  /\bgeneral gp\b/,
-  /\bonline doctor consultation\b/,
-  /\bconsulta medica urgente\b/,
-  /\burgent gp\b/,
-  /\bfollow up gp\b/,
-  /\bgp\b/,
-];
-
-// Especialidades e produtos fora do Plus. Correm antes da allowlist para recusar
-// nomes como "Dermatology GP Appointment" ou "Pediatric Video Consultation (GP)".
-const NON_PLUS_SPECIALTY_PATTERNS = [
-  /\bperda de peso\b/, /\bemagrecimento\b/, /\bweight loss\b/, /\bweight management\b/,
-  /\badhd\b/,
-  /\bpsicolog/, /\bpsycholog/,
-  /\bnutricao\b/, /\bnutricion/, /\bnutrition/, /\bdietitian\b/, /\bdietetic/,
-  /\bpsiquiat/, /\bpsychiatr/,
-  /\bdermatolog/, /\bconsulta da pele\b/,
-  /\bpediatr/, /\bpaediatr/, /\binfantil\b/, /\bchildren\b/,
-  /\bendocrin/, /\bneuros?log/, /\bneurolog/,
-  /\bviajante\b/, /\btravel(?:ler)? clinic\b/,
-  /\batestado\b/, /\bbaixa medica\b/, /\bsick leave\b/, /\bsick note\b/,
-  /\brenovacao de tratamento\b/, /\bprescription renewal\b/,
-  /\brequisicao de exames\b/,
-  /\bself referral\b/,
-  /\bcontraception\b/, /\btreatment\b/, /\btratamento\b/,
-];
+// Consultas a 0 € no Dr.Online Plus. O crédito ?upgrade= só aceita estes tipos,
+// depois de normalizar acentos, maiúsculas e espaços. `types` são os nomes oficiais
+// das páginas de benefícios; `aliases` são variantes vistas nas descriptions do Stripe.
+// A comparação é exacta: "Dermatology Video Consultation (GP)" não entra por causa de "(GP)".
+export const PLUS_UPGRADE_INCLUDED_TYPES = {
+  pt: {
+    source: 'https://dronline.pt/dronlineplus/beneficios/',
+    types: [
+      'Consulta Baixa Médica (Certificado Incapacidade Temporária)',
+      'Consulta Médica Urgente (adultos)',
+      'Consulta Clínica Geral / Check Up (adultos)',
+      'Consulta da Pílula e Métodos Contraceptivos',
+      'Consulta das Alergias',
+      'Consulta de Infeção Urinária',
+      'Gripe, Covid-19 e Infeções Respiratórias',
+      'Consulta de Queda de Cabelo',
+      'Consulta de Sexologia',
+      'Requisição de Exames e Análises Clínicas',
+      'Atestado de Doença',
+      'Atestado Profissional',
+      'Atestado Médico de Carta de Condução',
+      'Atestado de Licença de Caça ou Porte de Arma',
+      'Atestado de Renovação de Carta de Navegar',
+      'Atestado de Mergulho',
+      'Consulta de Renovação de Tratamento Médico',
+    ],
+    aliases: [
+      'Baixa Médica Online (Certificado de Incapacidade Temporária)',
+      'Atestado Médico Carta de Condução',
+      'Renovação de Tratamento Médico',
+    ],
+  },
+  ie: {
+    source: 'https://dronline.ie/en/dronlineplus/benefits/',
+    types: [
+      'Online Doctor Consultation (GP)',
+      'Allergy Consultation',
+      'Influenza, COVID-19 and Respiratory Infections',
+      'Medical Erectile Dysfunction Video Consultation',
+      'Migraine Video Consultation',
+      'Pain Video Consultation',
+      'Sick Leave',
+      'Treatment refill',
+      'Diabetes Video Consultation',
+      'Hypertension Video Consultation',
+    ],
+    aliases: [],
+  },
+  uk: {
+    source: 'https://dronline.uk/dronlineplus/benefits/',
+    types: [
+      'Online GP Appointment',
+      'Sick Note Video Consultation',
+      'Disability Access Support Letter',
+      'Travel With Medication Letter',
+      'Self-Certification Sickness Certificate',
+      'Dr.Online Self Referral Service',
+      'Self Referral Video Consultation',
+      'Medicine Treatment Video Appointment',
+    ],
+    aliases: [
+      'General GP Video Appointment',
+      'Follow up GP appointment',
+      'Sick Note Video Appointment',
+      'Self Referral Video Appointment',
+      'Acute Medicine Treatment Video Appointment',
+      'Acute Medicine Prescription Video Appointment',
+      'Medical Letter',
+    ],
+  },
+};
 
 export function normalizeConsultationText(value) {
   return String(value || '')
@@ -187,13 +225,31 @@ export function normalizeConsultationText(value) {
     .trim();
 }
 
+function includedTypeSet(country) {
+  const market = PLUS_UPGRADE_INCLUDED_TYPES[String(country || '').toLowerCase()];
+  if (!market) return null;
+  return new Set([...market.types, ...market.aliases].map((name) => normalizeConsultationText(name)));
+}
+
+export function marketFromUpgradeContext({ country, locale, currency } = {}) {
+  const code = String(country || '').toLowerCase();
+  if (code === 'pt' || code === 'ie' || code === 'uk') return code;
+  const loc = String(locale || '').toLowerCase();
+  if (loc.startsWith('pt')) return 'pt';
+  if (loc.includes('ie')) return 'ie';
+  if (loc.includes('gb') || loc.endsWith('uk')) return 'uk';
+  if (String(currency || '').toLowerCase() === 'gbp') return 'uk';
+  return '';
+}
+
 export function appointmentTypeFromDescription(description) {
   const raw = String(description || '').trim();
   if (!raw) return '';
   const parts = raw.split(/\s+-\s+/).map((part) => part.trim()).filter(Boolean);
-  if (parts.length >= 3) return parts[1];
-  if (parts.length === 2) return parts[0].length <= 80 ? parts[1] : parts[0];
-  return raw;
+  let type = raw;
+  if (parts.length >= 3) type = parts[1];
+  else if (parts.length === 2) type = parts[0].length <= 80 ? parts[1] : parts[0];
+  return type.replace(/\s*[-–]?\s*\d+\s*(mins?|minutes?)\s*$/i, '').trim();
 }
 
 function consultationTypeCandidates(paymentIntent, charge) {
@@ -210,27 +266,21 @@ function consultationTypeCandidates(paymentIntent, charge) {
   return values;
 }
 
-function consultationEligibilityText(paymentIntent, charge) {
-  const meta = paymentIntent?.metadata || {};
-  return [
-    ...consultationTypeCandidates(paymentIntent, charge),
-    metaValue(meta, 'landing_path'),
-    metaValue(meta, 'landingPath'),
-  ].filter(Boolean).join(' ');
-}
-
 export function consultationTypeLabel(paymentIntent, charge) {
   return consultationTypeCandidates(paymentIntent, charge)[0] || '';
 }
 
-export function isPlusGpConsultation(paymentIntent, charge) {
+export function isPlusIncludedConsultation(paymentIntent, charge, country) {
+  const allowed = includedTypeSet(country);
+  if (!allowed) return false;
   const type = consultationTypeLabel(paymentIntent, charge);
   if (!type) return false;
-  const haystack = normalizeConsultationText(consultationEligibilityText(paymentIntent, charge));
-  if (!haystack) return false;
-  if (NON_PLUS_SPECIALTY_PATTERNS.some((pattern) => pattern.test(haystack))) return false;
-  const normalizedType = normalizeConsultationText(type);
-  return PLUS_GP_ALLOWLIST.some((pattern) => pattern.test(normalizedType));
+  return allowed.has(normalizeConsultationText(type));
+}
+
+// Mantém o nome antigo; a elegibilidade passou a ser a lista 0 € de cada país.
+export function isPlusGpConsultation(paymentIntent, charge, country) {
+  return isPlusIncludedConsultation(paymentIntent, charge, country);
 }
 
 export const DEFAULT_UPGRADE_CHECKOUT_BASE = 'https://plus.dronline.pt';
@@ -478,6 +528,7 @@ export async function resolveUpgradeCredit(stripe, {
   secret,
   plan,
   locale,
+  country,
   messages,
   store,
   allowReserved = true,
@@ -506,7 +557,8 @@ export async function resolveUpgradeCredit(stripe, {
   if (!isConsultationPayment(paymentIntent)) {
     return fail(t.upgrade_not_consultation || invalid, 'not_consultation');
   }
-  if (!isPlusGpConsultation(paymentIntent, charge)) {
+  const market = marketFromUpgradeContext({ country, locale, currency: plan.currency });
+  if (!isPlusIncludedConsultation(paymentIntent, charge, market)) {
     return fail(t.upgrade_not_eligible || invalid, 'not_eligible');
   }
 
@@ -675,6 +727,14 @@ export function upgradeFixtureCatalog(now = Math.floor(Date.now() / 1000)) {
       amount: 2900, created: now - 3600, pi: { currency: 'gbp' },
       metadata: {},
     }),
+    pi_upgrade_ie_ok_3900: fixtureIntent('pi_upgrade_ie_ok_3900', {
+      amount: 3900, created: now - 3600, description: FIXTURE_GP_DESCRIPTION_IE,
+      metadata: { bookingId: 'bk_ie_ok_3900', bookingDate: '2026-12-20', paymentAmount: '39', patient: 'fixture' },
+    }),
+    pi_upgrade_ie_expired: fixtureIntent('pi_upgrade_ie_expired', {
+      amount: 3900, created: now - (11 * day), description: FIXTURE_GP_DESCRIPTION_IE,
+      metadata: { bookingId: 'bk_ie_expired', bookingDate: '2026-12-01', paymentAmount: '39', patient: 'fixture' },
+    }),
     pi_upgrade_ie_above: fixtureIntent('pi_upgrade_ie_above', {
       amount: 16000, created: now - 3600, description: FIXTURE_GP_DESCRIPTION_IE,
       metadata: { bookingId: 'bk_ie_above', bookingDate: '2026-12-20', paymentAmount: '160', patient: 'fixture' },
@@ -742,6 +802,16 @@ export function upgradeFixtureCatalog(now = Math.floor(Date.now() / 1000)) {
       description: 'Fixture Patient - Consulta de Pediatria - Sun Dec 20 2026 10:00:00 GMT+0000',
       metadata: { bookingId: 'bk_pt_pediatrics', bookingDate: '2026-12-20', paymentAmount: '55', patient: 'fixture' },
     }),
+    pi_upgrade_pt_menopause: fixtureIntent('pi_upgrade_pt_menopause', {
+      amount: 7600, created: now - 3600,
+      description: 'Fixture Patient - Consulta da Menopausa - Sun Dec 20 2026 10:00:00 GMT+0000',
+      metadata: { bookingId: 'bk_pt_menopause', bookingDate: '2026-12-20', paymentAmount: '76', patient: 'fixture' },
+    }),
+    pi_upgrade_pt_baixa: fixtureIntent('pi_upgrade_pt_baixa', {
+      amount: 3900, created: now - 3600,
+      description: 'Fixture Patient - Baixa Médica Online (Certificado de Incapacidade Temporária) - Sun Dec 20 2026 10:00:00 GMT+0000',
+      metadata: { bookingId: 'bk_pt_baixa', bookingDate: '2026-12-20', paymentAmount: '39', patient: 'fixture' },
+    }),
     pi_upgrade_pt_missing_type: fixtureIntent('pi_upgrade_pt_missing_type', {
       amount: 3900, created: now - 3600, description: '',
       metadata: { bookingId: 'bk_pt_missing', bookingDate: '2026-12-20', paymentAmount: '39', patient: 'fixture' },
@@ -761,9 +831,27 @@ export function upgradeFixtureCatalog(now = Math.floor(Date.now() / 1000)) {
       description: 'Fixture Patient - Psychiatry Video Consultation - Sun Dec 20 2026 10:00:00 GMT+0000',
       metadata: { bookingId: 'bk_ie_psychiatry', bookingDate: '2026-12-20', paymentAmount: '320', patient: 'fixture' },
     }),
+    pi_upgrade_ie_psychiatry_followup: fixtureIntent('pi_upgrade_ie_psychiatry_followup', {
+      amount: 25000, created: now - 3600,
+      description: 'Fixture Patient - Psychiatry Video Consultation - Follow Up - Sun Dec 20 2026 10:00:00 GMT+0000',
+      metadata: { bookingId: 'bk_ie_psych_fu', bookingDate: '2026-12-20', paymentAmount: '250', patient: 'fixture' },
+    }),
+    pi_upgrade_ie_sick_leave: fixtureIntent('pi_upgrade_ie_sick_leave', {
+      amount: 4500, created: now - 3600,
+      description: 'Fixture Patient - Sick Leave - Sun Dec 20 2026 10:00:00 GMT+0000',
+      metadata: { bookingId: 'bk_ie_sick', bookingDate: '2026-12-20', paymentAmount: '45', patient: 'fixture' },
+    }),
     pi_upgrade_gbp_children: fixtureIntent('pi_upgrade_gbp_children', {
       amount: 5900, created: now - 3600, description: "Fixture Patient - Children's Online Consultation - Sun Dec 20 2026 10:00:00 GMT+0000", pi: { currency: 'gbp' },
       metadata: { source: 'online_booking', bookingIds: 'bk_uk_children', domain: 'https://app.semble.io' },
+    }),
+    pi_upgrade_gbp_children_triage: fixtureIntent('pi_upgrade_gbp_children_triage', {
+      amount: 5300, created: now - 3600, description: "Fixture Patient - Children's Online Triage Consultation - Sun Dec 20 2026 10:00:00 GMT+0000", pi: { currency: 'gbp' },
+      metadata: { source: 'online_booking', bookingIds: 'bk_uk_triage', domain: 'https://app.semble.io' },
+    }),
+    pi_upgrade_gbp_sick_note: fixtureIntent('pi_upgrade_gbp_sick_note', {
+      amount: 4900, created: now - 3600, description: 'Fixture Patient - Sick Note Video Appointment - Sun Dec 20 2026 10:00:00 GMT+0000', pi: { currency: 'gbp' },
+      metadata: { source: 'online_booking', bookingIds: 'bk_uk_sick', domain: 'https://app.semble.io' },
     }),
     pi_upgrade_gbp_dermatology: fixtureIntent('pi_upgrade_gbp_dermatology', {
       amount: 5900, created: now - 3600, description: 'Fixture Patient - Dermatology GP Appointment - Sun Dec 20 2026 10:00:00 GMT+0000', pi: { currency: 'gbp' },
@@ -789,6 +877,8 @@ export function upgradeFixtureCatalog(now = Math.floor(Date.now() / 1000)) {
     ch_pi_upgrade_payment_link: fixtureCharge(intents.pi_upgrade_payment_link),
     ch_pi_upgrade_subscription: fixtureCharge(intents.pi_upgrade_subscription),
     ch_pi_upgrade_subscription_update: fixtureCharge(intents.pi_upgrade_subscription_update),
+    ch_pi_upgrade_ie_ok_3900: fixtureCharge(intents.pi_upgrade_ie_ok_3900),
+    ch_pi_upgrade_ie_expired: fixtureCharge(intents.pi_upgrade_ie_expired),
     ch_pi_upgrade_ie_above: fixtureCharge(intents.pi_upgrade_ie_above),
     ch_pi_upgrade_ie_min: fixtureCharge(intents.pi_upgrade_ie_min),
     ch_pi_upgrade_gbp_ok_3900: fixtureCharge(intents.pi_upgrade_gbp_ok_3900),
@@ -804,11 +894,17 @@ export function upgradeFixtureCatalog(now = Math.floor(Date.now() / 1000)) {
     ch_pi_upgrade_pt_nutrition: fixtureCharge(intents.pi_upgrade_pt_nutrition),
     ch_pi_upgrade_pt_psychiatry: fixtureCharge(intents.pi_upgrade_pt_psychiatry),
     ch_pi_upgrade_pt_pediatrics: fixtureCharge(intents.pi_upgrade_pt_pediatrics),
+    ch_pi_upgrade_pt_menopause: fixtureCharge(intents.pi_upgrade_pt_menopause),
+    ch_pi_upgrade_pt_baixa: fixtureCharge(intents.pi_upgrade_pt_baixa),
     ch_pi_upgrade_pt_missing_type: fixtureCharge(intents.pi_upgrade_pt_missing_type),
     ch_pi_upgrade_ie_adhd: fixtureCharge(intents.pi_upgrade_ie_adhd),
     ch_pi_upgrade_ie_dermatology: fixtureCharge(intents.pi_upgrade_ie_dermatology),
     ch_pi_upgrade_ie_psychiatry: fixtureCharge(intents.pi_upgrade_ie_psychiatry),
+    ch_pi_upgrade_ie_psychiatry_followup: fixtureCharge(intents.pi_upgrade_ie_psychiatry_followup),
+    ch_pi_upgrade_ie_sick_leave: fixtureCharge(intents.pi_upgrade_ie_sick_leave),
     ch_pi_upgrade_gbp_children: fixtureCharge(intents.pi_upgrade_gbp_children),
+    ch_pi_upgrade_gbp_children_triage: fixtureCharge(intents.pi_upgrade_gbp_children_triage),
+    ch_pi_upgrade_gbp_sick_note: fixtureCharge(intents.pi_upgrade_gbp_sick_note),
     ch_pi_upgrade_gbp_dermatology: fixtureCharge(intents.pi_upgrade_gbp_dermatology),
   };
   return { intents, charges };

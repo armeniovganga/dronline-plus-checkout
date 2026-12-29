@@ -620,7 +620,7 @@ describe('Irlanda crédito da consulta (fixtures, sem Stripe live)', () => {
     assert.equal(cfg.plans.annual.upgradeCreditEnabled, true);
     assert.equal(cfg.plans.monthly.upgradeCreditEnabled, false);
     assert.equal(cfg.plans.annual.promoCodesEnabled, true);
-    const token = await tokenFor('pi_upgrade_ok_3900');
+    const token = await tokenFor('pi_upgrade_ie_ok_3900');
     const page = await fetch(server.base + '/checkout?plan=annual&utm_source=phonecall&upgrade=' + encodeURIComponent(token));
     assert.equal(page.status, 200);
     const html = await page.text();
@@ -630,17 +630,17 @@ describe('Irlanda crédito da consulta (fixtures, sem Stripe live)', () => {
   });
 
   it('pré-visualiza o crédito em EUR, aceita consulta antiga e recusa token adulterado e moeda GBP', async () => {
-    const ok = await preview({ plan: 'annual', token: await tokenFor('pi_upgrade_ok_3900') });
+    const ok = await preview({ plan: 'annual', token: await tokenFor('pi_upgrade_ie_ok_3900') });
     assert.equal(ok.res.status, 200);
     assert.equal(ok.data.amountDue, 11100);
     assert.equal(ok.data.discountAmount, 3900);
     assert.match(ok.data.durationMessage, /first payment only/);
     assert.match(ok.data.durationMessage, /€150/);
 
-    const tampered = await preview({ plan: 'annual', token: (await tokenFor('pi_upgrade_ok_3900')) + 'x' });
+    const tampered = await preview({ plan: 'annual', token: (await tokenFor('pi_upgrade_ie_ok_3900')) + 'x' });
     assert.equal(tampered.res.status, 400);
 
-    const older = await preview({ plan: 'annual', token: await tokenFor('pi_upgrade_expired') });
+    const older = await preview({ plan: 'annual', token: await tokenFor('pi_upgrade_ie_expired') });
     assert.equal(older.res.status, 200);
     assert.equal(older.data.discountAmount, 3900);
     assert.equal(older.data.amountDue, 11100);
@@ -665,13 +665,13 @@ describe('Irlanda crédito da consulta (fixtures, sem Stripe live)', () => {
     assert.equal(min.data.amountDue, 0);
     assert.equal(min.data.waivedRemainder, 40);
 
-    const monthly = await preview({ plan: 'monthly', token: await tokenFor('pi_upgrade_ok_3900') });
+    const monthly = await preview({ plan: 'monthly', token: await tokenFor('pi_upgrade_ie_ok_3900') });
     assert.equal(monthly.res.status, 404);
 
     const created = await fetch(server.base + '/api/subscriptions', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ plan: 'annual', email: 'a@b.ie', upgradeToken: await tokenFor('pi_upgrade_ok_3900') }),
+      body: JSON.stringify({ plan: 'annual', email: 'a@b.ie', upgradeToken: await tokenFor('pi_upgrade_ie_ok_3900') }),
     });
     assert.equal(created.status, 200);
     assert.equal((await created.json()).subscriptionId.startsWith('sub_upgrade_'), true);
@@ -751,6 +751,9 @@ describe('Reino Unido crédito da consulta (fixtures, sem Stripe live)', () => {
     const children = await preview({ plan: 'annual', token: await tokenFor('pi_upgrade_gbp_children') });
     assert.equal(children.res.status, 400);
     assert.equal(children.data.code, 'not_eligible');
+    const triage = await preview({ plan: 'annual', token: await tokenFor('pi_upgrade_gbp_children_triage') });
+    assert.equal(triage.res.status, 400);
+    assert.equal(triage.data.code, 'not_eligible');
     const dermatology = await preview({ plan: 'annual', token: await tokenFor('pi_upgrade_gbp_dermatology') });
     assert.equal(dermatology.res.status, 400);
     assert.equal(dermatology.data.code, 'not_eligible');
